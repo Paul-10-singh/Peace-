@@ -342,8 +342,7 @@ function actionRows(key, cfg, guild) {
         new ActionRowBuilder().addComponents(
           btn('sec:modal:antiBot:whitelist', '➕ Whitelist Bot', ButtonStyle.Success),
           btn('sec:list:antiBot', '📋 Whitelisted Bots', ButtonStyle.Secondary),
-          btn('sec:clear:antiBot:strikes', '🔄 Reset Strikes', ButtonStyle.Secondary),
-          btn('sec:refresh:antiBot', 'Refresh', ButtonStyle.Secondary)
+          btn('sec:clear:antiBot:strikes', '🔄 Reset Strikes', ButtonStyle.Secondary)
         ),
         botPickOpts.length
           ? new ActionRowBuilder().addComponents(

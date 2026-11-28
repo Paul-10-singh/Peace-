@@ -405,6 +405,24 @@ describe('Zero-Trust Anti-Bot Defense System', () => {
   });
 
   describe('securityPanel Anti-Bot Components & Modals', () => {
+    it('ensures no duplicated custom_id in antibot panel components', () => {
+      const mockInteraction = {
+        guild: { id: guildId, ownerId },
+        user: { id: ownerId },
+      };
+      const payload = securityPanel.panelPayload(mockInteraction, 'antiBot');
+      const customIds = [];
+      for (const row of payload.components) {
+        for (const comp of row.components) {
+          if (comp.data?.custom_id) {
+            customIds.push(comp.data.custom_id);
+          }
+        }
+      }
+      const unique = new Set(customIds);
+      expect(unique.size).toBe(customIds.length);
+    });
+
     it('opens whitelist modal on sec:modal:antiBot:whitelist', async () => {
       let shownModal = null;
       const mockInteraction = {
