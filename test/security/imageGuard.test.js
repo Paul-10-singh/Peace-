@@ -379,6 +379,87 @@ describe('gateway + /scamdetect + securityPanel integration', () => {
     expect(updated?.embeds?.[0]?.data?.description).toContain('**Blocked Images:** `0`');
   });
 
+  it('supports /scamdetect add (with url and reason), list, and remove subcommands', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(IMG_A_PNG, { status: 200 }));
+
+    // 1) /scamdetect list when empty
+    let listReply = null;
+    await scamdetectCmd.execute({
+      guild: { id: TEST_GUILD },
+      user: { id: 'ADMIN_1' },
+      options: {
+        getSubcommand: () => 'list',
+      },
+      reply: async (p) => { listReply = p; },
+    });
+    expect(listReply?.embeds?.[0]?.data?.title).toBe('Blocked Scam Images (0)');
+
+    // 2) /scamdetect add with url and reason
+    let addReply = null;
+    await scamdetectCmd.execute({
+      guild: { id: TEST_GUILD },
+      user: { id: 'ADMIN_1' },
+      options: {
+        getSubcommand: () => 'add',
+        getAttachment: () => null,
+        getString: (name) => {
+          if (name === 'url') return 'https://cdn.discordapp.com/attachments/1/2/fake_nitro.png';
+          if (name === 'reason') return 'Fake Nitro Promo';
+          return null;
+        },
+      },
+      deferReply: async () => {},
+      editReply: async (p) => { addReply = p; },
+    });
+    expect(addReply?.embeds?.[0]?.data?.title).toBe('Scam Image Blocked');
+    expect(addReply?.embeds?.[0]?.data?.description).toContain('Fake Nitro Promo');
+    const blockedList = imageGuard.list(TEST_GUILD);
+    expect(blockedList).toHaveLength(1);
+    expect(blockedList[0].label).toBe('Fake Nitro Promo');
+
+    // 3) /scamdetect list with blocked images
+    let populatedListReply = null;
+    await scamdetectCmd.execute({
+      guild: { id: TEST_GUILD },
+      user: { id: 'ADMIN_1' },
+      options: {
+        getSubcommand: () => 'list',
+      },
+      reply: async (p) => { populatedListReply = p; },
+    });
+    expect(populatedListReply?.embeds?.[0]?.data?.title).toBe('Blocked Scam Images (1)');
+    expect(populatedListReply?.embeds?.[0]?.data?.description).toContain('Fake Nitro Promo');
+
+    // 4) /scamdetect remove with valid ID
+    let removeReply = null;
+    await scamdetectCmd.execute({
+      guild: { id: TEST_GUILD },
+      user: { id: 'ADMIN_1' },
+      options: {
+        getSubcommand: () => 'remove',
+        getInteger: (k) => (k === 'id' ? blockedList[0].id : null),
+        getString: () => null,
+      },
+      reply: async (p) => { removeReply = p; },
+    });
+    expect(removeReply?.embeds?.[0]?.data?.title).toBe('Scam Image Unblocked');
+    expect(imageGuard.list(TEST_GUILD)).toHaveLength(0);
+
+    // 5) /scamdetect remove with invalid ID
+    let invalidRemoveReply = null;
+    await scamdetectCmd.execute({
+      guild: { id: TEST_GUILD },
+      user: { id: 'ADMIN_1' },
+      options: {
+        getSubcommand: () => 'remove',
+        getInteger: (k) => (k === 'id' ? 99999 : null),
+        getString: () => null,
+      },
+      reply: async (p) => { invalidRemoveReply = p; },
+    });
+    expect(invalidRemoveReply?.embeds?.[0]?.data?.description).toContain('No blocked scam image found');
+  });
+
   it('supports Block Image (URL) modal and Block Image (Upload) collector in securityPanel', async () => {
     globalThis.fetch = vi.fn(async () => new Response(IMG_B_PNG, { status: 200 }));
 
