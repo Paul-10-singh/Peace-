@@ -238,25 +238,66 @@ async function checkBlockedImageHit(client, message, cfg, sec) {
     }
   } catch {}
 
-  // 4. Send Security Advisory DM to the Sender
+  // 4. Send Professional Card Advisory DM to the Hacked Sender
   try {
     if (typeof message.author?.send === 'function') {
-      const { EmbedBuilder } = require('discord.js');
-      const userEmbed = new EmbedBuilder()
+      const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+      const guildIcon = typeof message.guild?.iconURL === 'function'
+        ? message.guild.iconURL({ extension: 'png', size: 256 })
+        : null;
+      const botAvatar = typeof client?.user?.displayAvatarURL === 'function'
+        ? client.user.displayAvatarURL({ extension: 'png', size: 256 })
+        : null;
+
+      const userCard = new EmbedBuilder()
         .setColor(0xed4245)
-        .setTitle('🛡️ Peace✘ — Security Advisory')
+        .setAuthor({
+          name: 'Peace✘ Security Defense — Account Compromise Alert',
+          iconURL: botAvatar || undefined,
+        })
+        .setTitle('🛡️ Security Advisory: Scam Content Intercepted')
         .setDescription(
-          `Your message in **${message.guild.name}** was deleted because it contained a verified scam image (\`${tag}\`).\n\n` +
-          `⚠️ **Important Notice:** If you did **NOT** post this image, your Discord account has likely been **compromised or token-logged** by a malicious link or bot.\n\n` +
-          `**Recommended steps immediately:**\n` +
-          `1. Change your Discord password right away.\n` +
-          `2. Enable Two-Factor Authentication (2FA).\n` +
-          `3. Go to Discord Settings -> Authorized Apps and deauthorize unknown applications.`
+          `### ⚠️ Action Taken on Your Account\n` +
+          `A message sent from your Discord account in **${message.guild.name}** was automatically deleted because it contained a **verified scam template**.\n\n` +
+          `**Incident Breakdown**\n` +
+          `> • **Server:** **${message.guild.name}**\n` +
+          `> • **Channel:** <#${message.channel.id}> (\`#${message.channel.name || 'channel'}\`)\n` +
+          `> • **Scam Flagged:** \`${tag}\`\n` +
+          `> • **Detection Method:** \`${via}\`\n\n` +
+          `🚨 **Has Your Account Been Hacked?**\n` +
+          `> If you did **NOT** manually post this image, your Discord account has almost certainly been **token-logged or compromised** (often caused by running a malicious game/file, testing a fake bot, or clicking a fake Nitro link).\n\n` +
+          `🛠️ **Immediate Recovery Checklist:**\n` +
+          `> **1.** **Change your Discord password immediately** *(this resets your session token & logs out the hacker)*\n` +
+          `> **2.** **Enable Two-Factor Authentication (2FA)** under Account Settings\n` +
+          `> **3.** **Deauthorize unknown applications** in Discord Settings ➔ Authorized Apps`
         )
-        .setFooter({ text: 'Peace✘ Automated Defense' })
+        .setFooter({ text: 'Peace✘ Automated Security Protocol' })
         .setTimestamp();
 
-      await message.author.send({ embeds: [userEmbed] }).catch(() => {});
+      if (guildIcon) {
+        userCard.setThumbnail(guildIcon);
+      }
+
+      const buttons = [
+        new ButtonBuilder()
+          .setLabel('2FA Setup Guide')
+          .setURL('https://support.discord.com/hc/en-us/articles/219576828-Setting-up-Two-Factor-Authentication')
+          .setStyle(ButtonStyle.Link),
+      ];
+
+      const support = process.env.SUPPORT_URL || 'https://discord.gg/yMfNeX9wvf';
+      if (support) {
+        buttons.push(
+          new ButtonBuilder()
+            .setLabel('Support Server')
+            .setURL(support)
+            .setStyle(ButtonStyle.Link)
+        );
+      }
+
+      const row = new ActionRowBuilder().addComponents(buttons);
+
+      await message.author.send({ embeds: [userCard], components: [row] }).catch(() => {});
     }
   } catch {}
 

@@ -574,6 +574,9 @@ describe('gateway + /scamdetect + securityPanel integration', () => {
     // Offending user receives security advisory DM to reset password/2FA
     expect(senderDmSent).not.toBeNull();
     expect(senderDmSent.embeds[0].data.title).toContain('Security Advisory');
+    expect(senderDmSent.embeds[0].data.description).toContain('Immediate Recovery Checklist');
+    expect(senderDmSent.components).toHaveLength(1);
+    expect(senderDmSent.components[0].components).toHaveLength(2);
   });
 
   it('supports Block Image (URL) modal and Block Image (Upload) collector in securityPanel', async () => {
