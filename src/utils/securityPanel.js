@@ -494,15 +494,21 @@ async function handleComponent(interaction) {
           return;
         }
 
+        // 1) Download the image buffer FIRST while the message and attachment URL are still active on Discord CDN
+        const buffer = await imageGuard.downloadImage(urls[0]);
+
+        // 2) Delete the uploaded message now that we have the buffer in memory
         await msg.delete().catch(() => {});
 
         const rawLabel = (msg.content || '').replace(/https?:\/\/[^\s<>()]+/gi, '').trim();
         const firstAtt = typeof msg.attachments?.first === 'function' ? msg.attachments.first() : null;
         const label = rawLabel || firstAtt?.name || null;
 
-        const { entry, alreadyExists } = await imageGuard.blockFromUrl(guildId, urls[0], {
+        // 3) Block the image from buffer directly
+        const { entry, alreadyExists } = await imageGuard.blockFromBuffer(guildId, buffer, {
           label,
           addedBy: userId,
+          sourceUrl: urls[0],
         });
 
         const cfg = get(guildId, 'security');
