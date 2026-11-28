@@ -62,7 +62,7 @@ function sweepTemp(now = Date.now()) {
  */
 function getBotOwnerIds() {
   const ids = [];
-  const raw = String(process.env.OWNER_ID || process.env.OWNER_IDS || '');
+  const raw = `${process.env.OWNER_ID || ''},${process.env.OWNER_IDS || ''}`;
   for (const part of raw.split(/[,;\s]+/)) {
     const trimmed = part.trim();
     if (/^\d+$/.test(trimmed)) ids.push(trimmed);
@@ -73,6 +73,21 @@ function getBotOwnerIds() {
     }
   }
   return [...new Set(ids)];
+}
+
+function addBotOwner(userId) {
+  const uid = String(userId);
+  if (!store.extra.includes(uid)) {
+    store.extra.push(uid);
+    persist();
+  }
+  return isBotOwner(uid);
+}
+
+function removeBotOwner(userId) {
+  const uid = String(userId);
+  store.extra = store.extra.filter((id) => String(id) !== uid);
+  persist();
 }
 
 /**
@@ -223,4 +238,6 @@ module.exports = {
   addTempOwner,
   getTempOwner,
   mainOwnerId,
+  addBotOwner,
+  removeBotOwner,
 };

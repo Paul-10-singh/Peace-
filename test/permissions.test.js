@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { isOwner, isBotOwner, BOT_OWNER_COMMANDS } from '../src/utils/owners';
+import { isOwner, isBotOwner, BOT_OWNER_COMMANDS, getBotOwnerIds, addBotOwner, removeBotOwner } from '../src/utils/owners';
 import { hasAccess } from '../src/utils/permissions';
 
 describe('Multi-Tier Owner & Permission System', () => {
   const BOT_OWNER_ID = '999000111222333444';
+  const BOT_OWNER_ID_2 = '1105512965601513485';
   const SERVER_A_OWNER_ID = '111222333444555666';
   const SERVER_C_OWNER_ID = '777888999000111222';
   const RANDOM_USER_ID = '555666777888999000';
@@ -19,14 +20,20 @@ describe('Multi-Tier Owner & Permission System', () => {
   };
 
   let originalOwnerId;
+  let originalOwnerIds;
 
   beforeEach(() => {
     originalOwnerId = process.env.OWNER_ID;
+    originalOwnerIds = process.env.OWNER_IDS;
     process.env.OWNER_ID = BOT_OWNER_ID;
+    delete process.env.OWNER_IDS;
   });
 
   afterEach(() => {
-    process.env.OWNER_ID = originalOwnerId;
+    if (originalOwnerId !== undefined) process.env.OWNER_ID = originalOwnerId;
+    else delete process.env.OWNER_ID;
+    if (originalOwnerIds !== undefined) process.env.OWNER_IDS = originalOwnerIds;
+    else delete process.env.OWNER_IDS;
   });
 
   it('correctly identifies Global Bot Owner vs Guild Owners', () => {
@@ -34,6 +41,25 @@ describe('Multi-Tier Owner & Permission System', () => {
     expect(isBotOwner(SERVER_A_OWNER_ID)).toBe(false);
     expect(isBotOwner(SERVER_C_OWNER_ID)).toBe(false);
     expect(isBotOwner(RANDOM_USER_ID)).toBe(false);
+  });
+
+  it('supports multiple Global Bot Owners via OWNER_ID and OWNER_IDS', () => {
+    process.env.OWNER_ID = `${BOT_OWNER_ID},${BOT_OWNER_ID_2}`;
+    expect(isBotOwner(BOT_OWNER_ID)).toBe(true);
+    expect(isBotOwner(BOT_OWNER_ID_2)).toBe(true);
+    expect(getBotOwnerIds()).toContain(BOT_OWNER_ID);
+    expect(getBotOwnerIds()).toContain(BOT_OWNER_ID_2);
+  });
+
+  it('allows programmatic addition and removal of bot owners via addBotOwner / removeBotOwner', () => {
+    const tempOwner = '888777666555444333';
+    expect(isBotOwner(tempOwner)).toBe(false);
+
+    addBotOwner(tempOwner);
+    expect(isBotOwner(tempOwner)).toBe(true);
+
+    removeBotOwner(tempOwner);
+    expect(isBotOwner(tempOwner)).toBe(false);
   });
 
   it('grants Global Bot Owner owner-access across all servers and globally', () => {
