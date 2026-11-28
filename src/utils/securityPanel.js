@@ -381,7 +381,12 @@ function mutate(guildId, fn) {
 }
 
 // Only users allowed to run the matching slash command may use a panel.
+// Scam Detect is strictly restricted to Server Owner and Bot Owners.
 function canUse(interaction, key) {
+  if (key === 'scamDetect') {
+    const { isBotOwner } = require('./owners');
+    return interaction.guild?.ownerId === interaction.user?.id || isBotOwner(interaction.user?.id);
+  }
   return hasAccess(interaction.user, interaction.guild, KEY_TO_COMMAND[key] || key);
 }
 

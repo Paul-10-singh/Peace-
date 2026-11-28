@@ -382,11 +382,25 @@ describe('gateway + /scamdetect + securityPanel integration', () => {
   it('supports /scamdetect add (with url and reason), list, and remove subcommands', async () => {
     globalThis.fetch = vi.fn(async () => new Response(IMG_A_PNG, { status: 200 }));
 
+    // 0) Non-owner is denied access to /scamdetect add
+    let deniedReply = null;
+    await scamdetectCmd.execute({
+      guild: { id: TEST_GUILD, ownerId: 'SERVER_OWNER' },
+      user: { id: 'RANDOM_USER' },
+      options: {
+        getSubcommand: () => 'add',
+        getAttachment: () => null,
+        getString: (name) => (name === 'url' ? 'https://example.com/scam.png' : null),
+      },
+      reply: async (p) => { deniedReply = p; },
+    });
+    expect(deniedReply?.embeds?.[0]?.data?.description).toContain('Access Denied');
+
     // 1) /scamdetect list when empty
     let listReply = null;
     await scamdetectCmd.execute({
-      guild: { id: TEST_GUILD },
-      user: { id: 'ADMIN_1' },
+      guild: { id: TEST_GUILD, ownerId: 'SERVER_OWNER' },
+      user: { id: 'SERVER_OWNER' },
       options: {
         getSubcommand: () => 'list',
       },
@@ -394,11 +408,11 @@ describe('gateway + /scamdetect + securityPanel integration', () => {
     });
     expect(listReply?.embeds?.[0]?.data?.title).toBe('Blocked Scam Images (0)');
 
-    // 2) /scamdetect add with url and reason
+    // 2) Server Owner can /scamdetect add with url and reason
     let addReply = null;
     await scamdetectCmd.execute({
-      guild: { id: TEST_GUILD },
-      user: { id: 'ADMIN_1' },
+      guild: { id: TEST_GUILD, ownerId: 'SERVER_OWNER' },
+      user: { id: 'SERVER_OWNER' },
       options: {
         getSubcommand: () => 'add',
         getAttachment: () => null,
@@ -420,8 +434,8 @@ describe('gateway + /scamdetect + securityPanel integration', () => {
     // 3) /scamdetect list with blocked images
     let populatedListReply = null;
     await scamdetectCmd.execute({
-      guild: { id: TEST_GUILD },
-      user: { id: 'ADMIN_1' },
+      guild: { id: TEST_GUILD, ownerId: 'SERVER_OWNER' },
+      user: { id: 'SERVER_OWNER' },
       options: {
         getSubcommand: () => 'list',
       },
@@ -430,11 +444,11 @@ describe('gateway + /scamdetect + securityPanel integration', () => {
     expect(populatedListReply?.embeds?.[0]?.data?.title).toBe('Blocked Scam Images (1)');
     expect(populatedListReply?.embeds?.[0]?.data?.description).toContain('Fake Nitro Promo');
 
-    // 4) /scamdetect remove with valid ID
+    // 4) /scamdetect remove with valid ID by Server Owner
     let removeReply = null;
     await scamdetectCmd.execute({
-      guild: { id: TEST_GUILD },
-      user: { id: 'ADMIN_1' },
+      guild: { id: TEST_GUILD, ownerId: 'SERVER_OWNER' },
+      user: { id: 'SERVER_OWNER' },
       options: {
         getSubcommand: () => 'remove',
         getInteger: (k) => (k === 'id' ? blockedList[0].id : null),
@@ -448,8 +462,8 @@ describe('gateway + /scamdetect + securityPanel integration', () => {
     // 5) /scamdetect remove with invalid ID
     let invalidRemoveReply = null;
     await scamdetectCmd.execute({
-      guild: { id: TEST_GUILD },
-      user: { id: 'ADMIN_1' },
+      guild: { id: TEST_GUILD, ownerId: 'SERVER_OWNER' },
+      user: { id: 'SERVER_OWNER' },
       options: {
         getSubcommand: () => 'remove',
         getInteger: (k) => (k === 'id' ? 99999 : null),
@@ -458,6 +472,108 @@ describe('gateway + /scamdetect + securityPanel integration', () => {
       reply: async (p) => { invalidRemoveReply = p; },
     });
     expect(invalidRemoveReply?.embeds?.[0]?.data?.description).toContain('No blocked scam image found');
+  });
+
+  it('provides global cross-server immunity: an image blocked in Guild A protects Guild B', async () => {
+    const GUILD_A = '111111111111111111';
+    const GUILD_B = '222222222222222222';
+    imageGuard.clear(GUILD_A);
+    imageGuard.clear(GUILD_B);
+
+    // Server Owner of Guild A blocks a scam template
+    await imageGuard.blockFromBuffer(GUILD_A, IMG_A_PNG, { label: 'Cross-Server Nitro Phish' });
+
+    // Guild B list automatically includes the template
+    const listB = imageGuard.list(GUILD_B);
+    expect(listB).toHaveLength(1);
+    expect(listB[0].label).toBe('Cross-Server Nitro Phish');
+
+    // A user posting the scam image in Guild B is intercepted
+    globalThis.fetch = vi.fn(async () => new Response(IMG_A_RESIZED_JPG, { status: 200 }));
+    const matchB = await imageGuard.matchBuffer(GUILD_B, IMG_A_RESIZED_JPG);
+    expect(matchB?.matched).toBe(true);
+    expect(matchB.entry.label).toBe('Cross-Server Nitro Phish');
+  });
+
+  it('enforces Zero-Trust: intercepts scam images even when posted by Administrators & sends DM alert to Server Owner', async () => {
+    const GUILD_ZERO = '333333333333333333';
+    settings.set(GUILD_ZERO, 'security', { enabled: true, antiLink: { blockScam: true } });
+    await imageGuard.blockFromBuffer(GUILD_ZERO, IMG_A_PNG, { label: 'Compromised Admin Scam' });
+    globalThis.fetch = vi.fn(async () => new Response(IMG_A_RESIZED_JPG, { status: 200 }));
+
+    let ownerDmSent = null;
+    let senderDmSent = null;
+    let msgDeleted = false;
+    let timeoutMs = 0;
+
+    const mockOwner = {
+      id: 'SERVER_OWNER_ID',
+      send: async (payload) => { ownerDmSent = payload; },
+    };
+
+    const client = {
+      user: { id: 'BOT' },
+      users: {
+        fetch: async (id) => (id === 'SERVER_OWNER_ID' ? mockOwner : null),
+      },
+      channels: { cache: new Map() },
+      guilds: { cache: new Map(), fetch: async () => null },
+      security: {
+        enabled: true,
+        engine: {},
+        intel: {
+          feeds: { knownBad: () => false },
+          reputation: { recordSender: () => {} },
+          imageGuard,
+        },
+        ratelimit: { redis: { slidingWindow: async () => ({ allowed: true }) } },
+        metrics: { registry: { threats: () => {} } },
+      },
+    };
+
+    const adminMessage = {
+      id: 'ADMIN_SCAM_MSG',
+      guild: {
+        id: GUILD_ZERO,
+        name: 'Hacked Server',
+        ownerId: 'SERVER_OWNER_ID',
+        channels: { cache: new Map() },
+      },
+      channel: { id: 'ANNOUNCEMENTS', name: 'announcements', send: async () => ({ delete: async () => {} }) },
+      author: {
+        id: 'HACKED_ADMIN_ID',
+        tag: 'hacked_admin#0001',
+        bot: false,
+        send: async (payload) => { senderDmSent = payload; },
+      },
+      member: {
+        moderatable: true,
+        permissions: {
+          has: (perm) => perm === 'Administrator' || perm === 'ManageMessages',
+        },
+        timeout: async (ms) => { timeoutMs = ms; },
+      },
+      content: '@everyone Claim Free $1000 Casino Bonus!',
+      attachments: [{ url: 'https://cdn.discordapp.com/attachments/1/2/scam.jpg', contentType: 'image/jpeg' }],
+      embeds: [],
+      delete: async () => { msgDeleted = true; },
+    };
+
+    const res = await gateway.onMessage(client, adminMessage);
+    expect(res.action).toBe('blocked');
+    expect(msgDeleted).toBe(true);
+    expect(timeoutMs).toBe(3600_000); // 1-Hour Security Timeout
+
+    // Server Owner receives the sleek professional DM alert card
+    expect(ownerDmSent).not.toBeNull();
+    const ownerCard = ownerDmSent.embeds[0];
+    expect(ownerCard.data.title).toContain('Scam Threat Intercepted');
+    expect(ownerCard.data.description).toContain('Compromised Admin Scam');
+    expect(ownerCard.data.description).toContain('token-logged');
+
+    // Offending user receives security advisory DM to reset password/2FA
+    expect(senderDmSent).not.toBeNull();
+    expect(senderDmSent.embeds[0].data.title).toContain('Security Advisory');
   });
 
   it('supports Block Image (URL) modal and Block Image (Upload) collector in securityPanel', async () => {

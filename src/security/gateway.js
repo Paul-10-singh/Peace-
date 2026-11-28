@@ -118,11 +118,18 @@ async function onMessage(client, message) {
   const cfg = get(message.guild.id, 'security');
   if (!cfg.enabled || !enabled(client, message.guild.id)) return { action: 'safe' };
   if ((cfg.ignoredChannels || []).includes(message.channel.id)) return { action: 'safe' };
-  if ((cfg.whitelist || []).includes(message.author.id)) return { action: 'safe' };
-  if (message.member?.permissions.has('ManageMessages')) return { action: 'safe' };
 
   const sec = await security(client);
   const text = message.content || '';
+
+  // 0) ZERO-TRUST SCAM IMAGE CHECK (Runs for EVERY account, including Admins & Mods,
+  // to protect servers from compromised / token-logged staff accounts).
+  const blockedImg = await checkBlockedImageHit(client, message, cfg, sec);
+  if (blockedImg) return blockedImg;
+
+  // Normal admin/whitelist exemptions apply ONLY to regular text/links, NEVER to verified scam images
+  if ((cfg.whitelist || []).includes(message.author.id)) return { action: 'safe' };
+  if (message.member?.permissions.has('ManageMessages')) return { action: 'safe' };
 
   // 1) spam: distributed sliding-window limit
   if (cfg.antiSpam?.enabled) {
@@ -140,10 +147,6 @@ async function onMessage(client, message) {
   if (legacy.hit) {
     return blockMessage(client, message, cfg, legacy.reason);
   }
-
-  // 2.5) blocked scam images (SHA-256 exact + 64-bit dHash perceptual match)
-  const blockedImg = await checkBlockedImageHit(client, message, cfg, sec);
-  if (blockedImg) return blockedImg;
 
   // 3) Layer 3 content analysis — fast path first
   const knownBad = !!sec.intel.feeds.knownBad && sec.intel.feeds.knownBad(text);
@@ -180,14 +183,104 @@ async function checkBlockedImageHit(client, message, cfg, sec) {
   if (cfg.antiLink?.blockScam === false || !sec.intel?.imageGuard?.checkMessageImages) return null;
   const imgMatch = await sec.intel.imageGuard.checkMessageImages(message).catch(() => null);
   if (!imgMatch?.hit) return null;
-  const tag = imgMatch.entry?.label ? ` (${imgMatch.entry.label})` : '';
+
+  const tag = imgMatch.entry?.label || 'Verified Scam Template';
   const via = imgMatch.method === 'sha256'
     ? 'exact match'
     : `${imgMatch.similarity}% visual match`;
+
   if (sec.intel.reputation?.recordSender) {
     sec.intel.reputation.recordSender(imgMatch.entry?.sha256 || imgMatch.url, 'scam-image', message.guild.id);
   }
-  return blockMessage(client, message, cfg, `posted a blocked scam image${tag} [${via}]`);
+
+  // 1. Delete message & post auto-mod warning in channel via blockMessage
+  const blockResult = await blockMessage(client, message, cfg, `posted a blocked scam image (${tag}) [${via}]`);
+
+  // 2. Put offender in 1-Hour Security Timeout (if moderatable)
+  let timeoutApplied = false;
+  if (message.member?.moderatable && typeof message.member.timeout === 'function') {
+    try {
+      await message.member.timeout(60 * 60 * 1000, `PeaceX Zero-Trust: posted scam image [${tag}]`);
+      timeoutApplied = true;
+    } catch {}
+  }
+
+  // 3. Send Professional DM Card to the Server Owner
+  try {
+    const ownerId = message.guild.ownerId;
+    if (ownerId && ownerId !== message.author.id && client.users?.fetch) {
+      const owner = await client.users.fetch(ownerId).catch(() => null);
+      if (owner && typeof owner.send === 'function') {
+        const { EmbedBuilder } = require('discord.js');
+        const ownerEmbed = new EmbedBuilder()
+          .setColor(0xed4245)
+          .setTitle('🛡️ Peace✘ — Scam Threat Intercepted')
+          .setDescription(
+            `A verified scam image was detected and automatically blocked in **${message.guild.name}**.\n\n` +
+            `> **• Server:** **${message.guild.name}** (\`${message.guild.id}\`)\n` +
+            `> **• Channel:** <#${message.channel.id}> (\`#${message.channel.name || 'channel'}\`)\n` +
+            `> **• Sender:** <@${message.author.id}> (\`${message.author.tag || message.author.username}\` · \`${message.author.id}\`)\n` +
+            `> **• Scam Template:** \`${tag}\`\n` +
+            `> **• Detection Method:** \`${via}\`\n\n` +
+            `**Action Executed:**\n` +
+            `• Offending message deleted immediately.\n` +
+            (timeoutApplied
+              ? `• Sender placed in **1-Hour Security Timeout**.\n\n`
+              : `• Sender timeout skipped (Admin or higher role hierarchy).\n\n`) +
+            `⚠️ **Admin Security Notice:**\n` +
+            `If this sender holds admin or moderator permissions in your server, their account may have been **compromised / token-logged**. Please verify with them out-of-band and recommend resetting their password and 2FA immediately.`
+          )
+          .setFooter({ text: 'Peace✘ Security Defense Network' })
+          .setTimestamp();
+
+        await owner.send({ embeds: [ownerEmbed] }).catch(() => {});
+      }
+    }
+  } catch {}
+
+  // 4. Send Security Advisory DM to the Sender
+  try {
+    if (typeof message.author?.send === 'function') {
+      const { EmbedBuilder } = require('discord.js');
+      const userEmbed = new EmbedBuilder()
+        .setColor(0xed4245)
+        .setTitle('🛡️ Peace✘ — Security Advisory')
+        .setDescription(
+          `Your message in **${message.guild.name}** was deleted because it contained a verified scam image (\`${tag}\`).\n\n` +
+          `⚠️ **Important Notice:** If you did **NOT** post this image, your Discord account has likely been **compromised or token-logged** by a malicious link or bot.\n\n` +
+          `**Recommended steps immediately:**\n` +
+          `1. Change your Discord password right away.\n` +
+          `2. Enable Two-Factor Authentication (2FA).\n` +
+          `3. Go to Discord Settings -> Authorized Apps and deauthorize unknown applications.`
+        )
+        .setFooter({ text: 'Peace✘ Automated Defense' })
+        .setTimestamp();
+
+      await message.author.send({ embeds: [userEmbed] }).catch(() => {});
+    }
+  } catch {}
+
+  // 5. Send Alert Log to Server's Security Log Channel
+  try {
+    const { sendLog } = require('../utils/logging');
+    const { EmbedBuilder } = require('discord.js');
+    const logEmbed = new EmbedBuilder()
+      .setColor(0xed4245)
+      .setTitle('🚨 Scam Image Intercepted')
+      .setDescription(
+        `**Channel:** <#${message.channel.id}>\n` +
+        `**Sender:** <@${message.author.id}> (\`${message.author.id}\`)\n` +
+        `**Template:** \`${tag}\`\n` +
+        `**Detection:** \`${via}\`\n` +
+        `**Action Taken:** Message Deleted · ${timeoutApplied ? '1-Hour Timeout Applied' : 'Timeout Skipped (Hierarchy)'}`
+      )
+      .setTimestamp();
+
+    await sendLog(client, message.guild, 'security', { embeds: [logEmbed] });
+  } catch {}
+
+  client.security?.metrics?.registry?.threats?.(1, { action: 'scam-image', reason: tag });
+  return { action: 'blocked', reason: `posted a blocked scam image (${tag}) [${via}]` };
 }
 
 async function onMessageImages(client, message) {
@@ -195,9 +288,8 @@ async function onMessageImages(client, message) {
   const cfg = get(message.guild.id, 'security');
   if (!cfg.enabled || !enabled(client, message.guild.id)) return { action: 'safe' };
   if ((cfg.ignoredChannels || []).includes(message.channel?.id)) return { action: 'safe' };
-  if ((cfg.whitelist || []).includes(message.author?.id)) return { action: 'safe' };
-  if (message.member?.permissions?.has?.('ManageMessages')) return { action: 'safe' };
 
+  // Zero-trust check for images (no bypass for admins or whitelisted users)
   const sec = await security(client);
   return (await checkBlockedImageHit(client, message, cfg, sec)) || { action: 'safe' };
 }

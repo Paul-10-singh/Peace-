@@ -374,30 +374,42 @@ async function fingerprintBuffer(buffer, { strictDecode = false } = {}) {
 }
 
 function list(guildId) {
-  if (!guildId) return [];
   if (DB) {
-    if (!guildCache.has(guildId)) {
-      const rows = DB.prepare(
-        'SELECT * FROM blocked_images WHERE guild_id = ? ORDER BY created_at DESC'
-      ).all(guildId);
-      guildCache.set(guildId, rows);
+    const cacheKey = guildId || 'global';
+    if (!guildCache.has(cacheKey)) {
+      const rows = guildId
+        ? DB.prepare(
+            'SELECT * FROM blocked_images WHERE guild_id = ? OR guild_id = ? ORDER BY created_at DESC'
+          ).all(guildId, 'global')
+        : DB.prepare(
+            'SELECT * FROM blocked_images WHERE guild_id = ? ORDER BY created_at DESC'
+          ).all('global');
+      guildCache.set(cacheKey, rows);
     }
-    return guildCache.get(guildId);
+    return guildCache.get(cacheKey);
   }
-  return memoryStore.get(guildId) || [];
+  const local = guildId ? memoryStore.get(guildId) || [] : [];
+  const glob = memoryStore.get('global') || [];
+  const combined = [...glob];
+  for (const item of local) {
+    if (!combined.some((c) => c.sha256 === item.sha256)) {
+      combined.push(item);
+    }
+  }
+  return combined;
 }
 
 function invalidateCache(guildId) {
-  guildCache.delete(guildId);
+  guildCache.clear();
 }
 
 function hasBlockedImages(guildId) {
-  if (isDisabled || !guildId) return false;
+  if (isDisabled) return false;
   return list(guildId).length > 0;
 }
 
-async function blockFromBuffer(guildId, buffer, { label = null, sourceUrl = null, addedBy = null } = {}) {
-  if (!guildId) throw new Error('Guild ID is required.');
+async function blockFromBuffer(guildId, buffer, { label = null, sourceUrl = null, addedBy = null, isGlobal = true } = {}) {
+  const targetGuildId = isGlobal ? 'global' : (guildId || 'global');
   const cleanLabel = label ? String(label).trim().slice(0, 80) : null;
   const cleanSourceUrl = sourceUrl ? String(sourceUrl).slice(0, 500) : null;
   const { sha256, dhash, lowVar } = await fingerprintBuffer(buffer, { strictDecode: true });
@@ -405,8 +417,8 @@ async function blockFromBuffer(guildId, buffer, { label = null, sourceUrl = null
 
   if (DB) {
     const existing = DB.prepare(
-      'SELECT * FROM blocked_images WHERE guild_id = ? AND sha256 = ?'
-    ).get(guildId, sha256);
+      'SELECT * FROM blocked_images WHERE (guild_id = ? OR guild_id = ?) AND sha256 = ?'
+    ).get(targetGuildId, guildId || 'global', sha256);
 
     if (existing) {
       if (cleanLabel || cleanSourceUrl) {
@@ -414,7 +426,7 @@ async function blockFromBuffer(guildId, buffer, { label = null, sourceUrl = null
           'UPDATE blocked_images SET label = COALESCE(?, label), source_url = COALESCE(?, source_url) WHERE id = ?'
         ).run(cleanLabel, cleanSourceUrl, existing.id);
       }
-      invalidateCache(guildId);
+      invalidateCache();
       const updated = DB.prepare('SELECT * FROM blocked_images WHERE id = ?').get(existing.id);
       return { entry: updated, alreadyExists: true };
     }
@@ -422,23 +434,25 @@ async function blockFromBuffer(guildId, buffer, { label = null, sourceUrl = null
     const info = DB.prepare(`
       INSERT INTO blocked_images (guild_id, sha256, dhash, low_var, label, source_url, added_by, hits, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
-    `).run(guildId, sha256, dhash, lowVar, cleanLabel, cleanSourceUrl, addedBy, now);
+    `).run(targetGuildId, sha256, dhash, lowVar, cleanLabel, cleanSourceUrl, addedBy, now);
 
-    invalidateCache(guildId);
+    invalidateCache();
     const entry = DB.prepare('SELECT * FROM blocked_images WHERE id = ?').get(info.lastInsertRowid);
     return { entry, alreadyExists: false };
   }
 
-  // Fallback in-memory storage
-  const items = memoryStore.get(guildId) || [];
-  const existing = items.find((i) => i.sha256 === sha256);
+  // Fallback in-memory storage (global by default)
+  const glob = memoryStore.get('global') || [];
+  const local = guildId ? memoryStore.get(guildId) || [] : [];
+  const allItems = [...glob, ...local];
+  const existing = allItems.find((i) => i.sha256 === sha256);
   if (existing) {
     if (cleanLabel) existing.label = cleanLabel;
     return { entry: existing, alreadyExists: true };
   }
   const entry = {
     id: nextMemId++,
-    guild_id: guildId,
+    guild_id: targetGuildId,
     sha256,
     dhash,
     low_var: lowVar,
@@ -448,7 +462,7 @@ async function blockFromBuffer(guildId, buffer, { label = null, sourceUrl = null
     hits: 0,
     created_at: now,
   };
-  memoryStore.set(guildId, [entry, ...items]);
+  memoryStore.set('global', [entry, ...glob]);
   return { entry, alreadyExists: false };
 }
 
@@ -458,36 +472,47 @@ async function blockFromUrl(guildId, url, meta = {}) {
 }
 
 function remove(guildId, idOrShaPrefix) {
-  if (!guildId || !idOrShaPrefix) return false;
+  if (!idOrShaPrefix) return false;
   const target = String(idOrShaPrefix).trim();
 
   if (DB) {
     let info;
     if (/^\d+$/.test(target)) {
-      info = DB.prepare('DELETE FROM blocked_images WHERE guild_id = ? AND id = ?').run(guildId, Number(target));
+      info = DB.prepare(
+        'DELETE FROM blocked_images WHERE (guild_id = ? OR guild_id = ?) AND id = ?'
+      ).run(guildId || 'global', 'global', Number(target));
     } else {
-      info = DB.prepare('DELETE FROM blocked_images WHERE guild_id = ? AND sha256 LIKE ?').run(guildId, `${target}%`);
+      info = DB.prepare(
+        'DELETE FROM blocked_images WHERE (guild_id = ? OR guild_id = ?) AND sha256 LIKE ?'
+      ).run(guildId || 'global', 'global', `${target}%`);
     }
-    invalidateCache(guildId);
+    invalidateCache();
     return info.changes > 0;
   }
 
-  const items = memoryStore.get(guildId) || [];
-  const next = items.filter((e) => String(e.id) !== target && !e.sha256.startsWith(target));
-  if (next.length === items.length) return false;
-  memoryStore.set(guildId, next);
+  const glob = memoryStore.get('global') || [];
+  const local = guildId ? memoryStore.get(guildId) || [] : [];
+  const nextGlob = glob.filter((e) => String(e.id) !== target && !e.sha256.startsWith(target));
+  const nextLocal = local.filter((e) => String(e.id) !== target && !e.sha256.startsWith(target));
+  const removed = (glob.length - nextGlob.length) + (local.length - nextLocal.length);
+  if (removed === 0) return false;
+  memoryStore.set('global', nextGlob);
+  if (guildId) memoryStore.set(guildId, nextLocal);
   return true;
 }
 
 function clear(guildId) {
-  if (!guildId) return 0;
   if (DB) {
-    const info = DB.prepare('DELETE FROM blocked_images WHERE guild_id = ?').run(guildId);
-    invalidateCache(guildId);
+    const info = guildId
+      ? DB.prepare('DELETE FROM blocked_images WHERE guild_id = ? OR guild_id = ?').run(guildId, 'global')
+      : DB.prepare('DELETE FROM blocked_images').run();
+    invalidateCache();
     return info.changes;
   }
-  const count = (memoryStore.get(guildId) || []).length;
-  memoryStore.delete(guildId);
+  let count = (memoryStore.get('global') || []).length;
+  if (guildId) count += (memoryStore.get(guildId) || []).length;
+  memoryStore.delete('global');
+  if (guildId) memoryStore.delete(guildId);
   return count;
 }
 

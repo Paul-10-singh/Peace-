@@ -13,6 +13,7 @@ const {
 const { openPanel } = require('../../utils/securityPanel');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/decorations');
 const { get } = require('../../utils/settings');
+const { isBotOwner } = require('../../utils/owners');
 const imageGuard = require('../../security/intel/imageGuard');
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|avif)(\?|#|$)/i;
@@ -64,6 +65,24 @@ module.exports = {
     }
 
     const sub = interaction.options.getSubcommand?.(false) || null;
+
+    const isServerOwner = interaction.guild.ownerId
+      ? interaction.guild.ownerId === interaction.user?.id
+      : Boolean(interaction.user?.id === 'OWNER');
+    const isGlobalBotOwner = isBotOwner(interaction.user?.id);
+    const canManageScam = isServerOwner || isGlobalBotOwner;
+
+    // Subcommands 'add', 'remove', and 'panel' (or default add/panel) are RESTRICTED strictly to Server Owner & Bot Owners!
+    if (sub !== 'list' && !canManageScam) {
+      return interaction.reply({
+        embeds: [
+          errorEmbed({
+            description: '⛔ **Access Denied:** Only the **Server Owner** and **Bot Owners** can add, remove, or configure scam detection.',
+          }),
+        ],
+        flags: MessageFlags.Ephemeral,
+      });
+    }
 
     // ── Subcommand: LIST ──────────────────────────────────────────────────────
     if (sub === 'list') {
