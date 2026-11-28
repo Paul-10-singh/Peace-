@@ -36,6 +36,7 @@ const { infoEmbed, successEmbed, errorEmbed } = require('./decorations');
 const { chunkFieldValue } = require('./helpers');
 const { hasAccess } = require('./permissions');
 const imageGuard = require('../security/intel/imageGuard');
+const antiBot = require('../security/antiBot');
 
 const activeUploadCollectors = new Map(); // `${guildId}:${userId}` -> MessageCollector
 
@@ -177,13 +178,22 @@ function statusEmbed(key, cfg, guildId = null) {
       });
     }
 
-    case 'antiBot':
+    case 'antiBot': {
+      const whitelisted = antiBot.listWhitelistedBots(guildId);
+      const strikes = cfg.antiBot?.strikes || {};
+      const strikeCount = Object.keys(strikes).length;
       return infoEmbed({
-        title: 'Anti-Bot Configuration',
+        title: 'Anti-Bot Control Panel',
         description:
-          `**Status:** ${fmt(cfg.antiBot?.enabled)} unauthorized bot additions are kicked instantly.\n` +
-          '**Bypass:** Owners and whitelisted users are always exempt.',
+          `**Status:** ${fmt(cfg.antiBot?.enabled !== false)} unauthorized bot additions are kicked instantly.\n\n` +
+          `**Whitelisted Bots:** \`${whitelisted.length}\` approved\n` +
+          `**Administrators with Strikes:** \`${strikeCount}\` flagged\n\n` +
+          '**Zero-Trust Policy:**\n' +
+          '> • **Server Owner:** Can add any bot freely (no restrictions)\n' +
+          '> • **Administrators:** Must whitelist bot IDs before inviting\n' +
+          '> • **Strike Rule:** 2 warnings, 3rd unapproved bot invite -> **Admin kicked**!',
       });
+    }
 
     case 'antiRaid': {
       const r = cfg.antiRaid || {};
@@ -319,11 +329,33 @@ function actionRows(key, cfg, guild) {
         navRow(),
       ].filter(Boolean);
 
-    case 'antiBot':
+    case 'antiBot': {
+      const whitelisted = antiBot.listWhitelistedBots(guild?.id);
+      const botPickOpts = whitelisted.slice(0, 25).map((b) => ({
+        label: (b.name || `Bot ${b.id}`).slice(0, 100),
+        value: b.id,
+        description: `ID: ${b.id} · By ${b.addedByName || b.addedBy || 'Admin'}`.slice(0, 100),
+      }));
+
       return [
-        switchRow('sec:toggle:antiBot:on', 'sec:toggle:antiBot:off'),
+        switchRow('sec:toggle:antiBot:on', 'sec:toggle:antiBot:off', 'Anti-Bot ON', 'Anti-Bot OFF'),
+        new ActionRowBuilder().addComponents(
+          btn('sec:modal:antiBot:whitelist', '➕ Whitelist Bot', ButtonStyle.Success),
+          btn('sec:list:antiBot', '📋 Whitelisted Bots', ButtonStyle.Secondary),
+          btn('sec:clear:antiBot:strikes', '🔄 Reset Strikes', ButtonStyle.Secondary),
+          btn('sec:refresh:antiBot', 'Refresh', ButtonStyle.Secondary)
+        ),
+        botPickOpts.length
+          ? new ActionRowBuilder().addComponents(
+              new StringSelectMenuBuilder()
+                .setCustomId('sec:pick:antiBot:remove')
+                .setPlaceholder('Select a bot to remove from whitelist...')
+                .addOptions(botPickOpts)
+            )
+          : null,
         navRow(),
-      ];
+      ].filter(Boolean);
+    }
 
     case 'antiRaid':
       return [
@@ -427,6 +459,27 @@ async function handleComponent(interaction) {
               description: imgs.length
                 ? lines.join('\n') + (imgs.length > 25 ? `\n*...and ${imgs.length - 25} more*` : '')
                 : '*(no blocked images yet — click **Block Image (Upload)** or use `/scamdetect image:...`)*',
+            }),
+          ],
+          flags: MessageFlags.Ephemeral,
+        })
+        .catch(() => {});
+      return true;
+    }
+    if (use === 'antiBot') {
+      const bots = antiBot.listWhitelistedBots(interaction.guild.id);
+      const lines = bots.map((b, i) => {
+        const timeStr = b.addedAt ? `<t:${Math.floor(b.addedAt / 1000)}:R>` : '';
+        return `**#${i + 1}** · **${b.name || 'Bot'}** (\`${b.id}\`)\n> By: <@${b.addedBy}> ${timeStr}${b.reason ? ` · *${b.reason}*` : ''}`;
+      });
+      await interaction
+        .reply({
+          embeds: [
+            infoEmbed({
+              title: `Whitelisted Bots (${bots.length})`,
+              description: bots.length
+                ? lines.join('\n\n')
+                : '*(No bots currently whitelisted — click **➕ Whitelist Bot** to approve one)*',
             }),
           ],
           flags: MessageFlags.Ephemeral,
@@ -590,7 +643,7 @@ async function handleComponent(interaction) {
           intervalMs: cfg.antiSpam?.intervalMs || 5000,
         };
       }
-      if (use === 'antiBot') cfg.antiBot = { enabled: value === 'on' };
+      if (use === 'antiBot') cfg.antiBot = { ...(cfg.antiBot || {}), enabled: value === 'on' };
       if (use === 'antiRaid') {
         cfg.antiRaid = { enabled: value === 'on', maxJoins: cfg.antiRaid?.maxJoins || 8, windowMs: cfg.antiRaid?.windowMs || 10000 };
       }
@@ -689,6 +742,17 @@ async function handleComponent(interaction) {
         .addComponents(
           new ActionRowBuilder().addComponents(input('sec_value_word', 'Word or phrase to block', '', 200))
         );
+    } else if (pair === 'antiBot-whitelist') {
+      modal
+        .setTitle('Whitelist Bot for Server')
+        .addComponents(
+          new ActionRowBuilder().addComponents(
+            input('sec_value_botid', 'Bot / Application ID (Copy App ID)', '', 25, '1202689641757806602')
+          ),
+          new ActionRowBuilder().addComponents(
+            input('sec_value_botreason', 'Reason / Purpose (optional)', '', 100, 'Music bot for VC', false)
+          )
+        );
     } else {
       return true;
     }
@@ -739,6 +803,54 @@ async function handleComponent(interaction) {
             embeds: [errorEmbed({ description: `Could not block image: ${err.message}` })],
           })
           .catch(() => {});
+      }
+      return true;
+    }
+
+    if (pair === 'antiBot-whitelist') {
+      const botId = interaction.fields.getTextInputValue('sec_value_botid').trim();
+      const reason = (interaction.fields.getTextInputValue('sec_value_botreason') || '').trim() || null;
+      if (!/^\d{17,20}$/.test(botId)) {
+        await interaction.reply({
+          embeds: [errorEmbed({ description: 'Invalid Bot ID. Please enter a valid 17-20 digit Discord Application ID.' })],
+          flags: MessageFlags.Ephemeral,
+        }).catch(() => {});
+        return true;
+      }
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
+      try {
+        const botUser = await interaction.client.users.fetch(botId).catch(() => null);
+        if (!botUser) {
+          await interaction.editReply({
+            embeds: [errorEmbed({ description: `Could not find any Discord bot or user with ID \`${botId}\`.` })],
+          }).catch(() => {});
+          return true;
+        }
+        const { alreadyWhitelisted } = await antiBot.whitelistBot(
+          interaction.client,
+          interaction.guild,
+          botUser,
+          interaction.user,
+          reason
+        );
+        await interaction.editReply({
+          embeds: [
+            successEmbed({
+              title: alreadyWhitelisted ? 'Bot Already Whitelisted' : 'Bot Whitelisted Successfully',
+              description:
+                `**Bot:** **${botUser.tag || botUser.username}** (\`${botUser.id}\`)\n` +
+                `**Whitelisted By:** <@${interaction.user.id}>\n` +
+                (reason ? `**Reason:** ${reason}\n\n` : '\n') +
+                '🛡️ **Server Owner Notified:** A clean Markdown Card DM has been sent to the Server Owner.\n' +
+                'Administrators can now add this bot safely without triggering anti-bot defense.',
+            }),
+          ],
+        }).catch(() => {});
+        await interaction.followUp({ ...panelPayload(interaction, use), flags: MessageFlags.Ephemeral }).catch(() => {});
+      } catch (err) {
+        await interaction.editReply({
+          embeds: [errorEmbed({ description: `Failed to whitelist bot: ${err.message}` })],
+        }).catch(() => {});
       }
       return true;
     }
@@ -808,8 +920,22 @@ async function handleComponent(interaction) {
       });
     } else if (use === 'scamDetect' && what === 'image') {
       imageGuard.remove(interaction.guild.id, item);
+    } else if (use === 'antiBot' && what === 'remove') {
+      antiBot.unwhitelistBot(interaction.guild.id, item);
     }
     await interaction.update(panelPayload(interaction, use)).catch(() => {});
+    return true;
+  }
+
+  if (kind === 'clear' && use === 'antiBot' && parts[3] === 'strikes') {
+    antiBot.clearAdminStrikes(interaction.guild.id);
+    await interaction
+      .reply({
+        embeds: [successEmbed({ title: 'Strikes Reset', description: 'All administrator anti-bot strikes have been cleared.' })],
+        flags: MessageFlags.Ephemeral,
+      })
+      .catch(() => {});
+    await interaction.followUp({ ...panelPayload(interaction, use), flags: MessageFlags.Ephemeral }).catch(() => {});
     return true;
   }
 

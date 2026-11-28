@@ -48,6 +48,8 @@ const ADMIN = new Set([
   'words', 'antiwords',
   // anti-spam
   'antispam',
+  // anti-bot
+  'antibot',
   // utility
   'lock', 'unlock', 'say', 'role',
 ]);

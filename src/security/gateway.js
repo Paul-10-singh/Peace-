@@ -89,21 +89,16 @@ async function onRoleGrant(client, guild, role, beforePerms) {
 
 /** Unauthorized bot addition. */
 async function onBotAdd(client, member) {
-  const cfg = get(member.guild.id, 'security');
-  if (!cfg.antiBot?.enabled || !enabled(client, member.guild.id)) return;
-  const { getActor } = require('./auditResolver');
-  const actor = await getActor(member.guild, 'BotAdd');
-  const decision = await client.security.engine.dispatch('bot.add', {
-    client, guild: member.guild, actor,
-    target: member.id, label: 'unauthorized bot addition',
-  });
-  if (decision.ok) return { escalated: false };
-  await member.kick('Peace✘ anti-nuke: unauthorized bot addition').catch(() => {});
-  await onAuditEvent(client, {
-    guild: member.guild, capability: 'bot.add', label: 'bot addition',
-    actor, entityId: member.id,
-  });
-  return { escalated: true };
+  const { handleBotJoin } = require('./antiBot');
+  const res = await handleBotJoin(client, member);
+  if (res.action === 'blocked') {
+    await onAuditEvent(client, {
+      guild: member.guild, capability: 'bot.add', label: 'unauthorized bot addition',
+      actor: res.inviter, entityId: member.id,
+    });
+    return { escalated: true, ...res };
+  }
+  return { escalated: false, ...res };
 }
 
 // ── message surface (Layer 3 + Layer 5) ───────────────────────────────────

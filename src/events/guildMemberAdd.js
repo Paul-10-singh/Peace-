@@ -40,20 +40,8 @@ module.exports = {
       const gateway = require('../security/gateway');
 
       if (member.user.bot) {
-        const sec = get(guild.id, 'security');
-        if (sec.antiBot?.enabled) {
-          const { isOwner } = require('../utils/owners');
-          const bypass = isOwner(member.id, guild.id) || (sec.whitelist || []).includes(member.id);
-          if (!bypass) {
-            await member.kick('Peace✘ anti-bot: unauthorized bot addition').catch(() => {});
-            const { errorEmbed: red } = require('../utils/decorations');
-            const botEmbed = red({
-              title: '🤖 Anti-Bot',
-              description: `**${member.user.tag}** was kicked automatically (bot additions are not allowed).`,
-            });
-            await sendLog(client, guild.id, 'security', { embeds: [botEmbed] }).catch(() => {});
-          }
-        }
+        await gateway.onBotAdd(client, member);
+        return;
       } else {
         const raid = await gateway.onMemberJoin(client, member, { usedInvite });
         if (raid.escalated) {

@@ -43,6 +43,7 @@ const DEFAULTS = {
     warns: {},
     antiSpam: { enabled: false, maxMessages: 5, intervalMs: 5000 },
     antiLink: { enabled: false, allow: [], blockScam: true },
+    antiBot: { enabled: true, whitelistedBots: [], strikes: {} },
     antiNuke: { enabled: false, punishment: 'ban', extraOwners: [], whitelistRoles: [], lockdown: true },
     antiGhostPing: { enabled: true },
     antiVanity: { enabled: true },
