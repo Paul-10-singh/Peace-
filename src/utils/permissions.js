@@ -21,6 +21,9 @@ const TIERS = { EVERYONE: 1, ADMIN: 2, OWNER: 3, TRUSTED: 4 };
 // Fun Mode commands (/p1, /p2)
 const FUN_COMMANDS = new Set(['p1', 'p2']);
 
+// Commands accessible to Server Owner, Bot Owner, or anyone with Discord Administrator permission
+const ADMIN_ROLE_COMMANDS = new Set(['welcome', 'exit', 'set']);
+
 // ------------- role-gated "everyone" commands -----------------------------
 // Still shown as EVERYONE tier (no Discord permission required) but only
 // members holding the per-guild role configured via /vcrole may run them.
@@ -115,6 +118,14 @@ function hasAccess(user, guild, command, sub = null) {
 
   if (FUN_COMMANDS.has(command)) {
     return hasFunAccess(user, guild);
+  }
+
+  if (ADMIN_ROLE_COMMANDS.has(command)) {
+    if (!guild) return false;
+    return !!(
+      user?.permissions?.has?.(PermissionFlagsBits.Administrator) ||
+      user?.member?.permissions?.has?.(PermissionFlagsBits.Administrator)
+    );
   }
 
   const tier = getCommandTier(command, sub);

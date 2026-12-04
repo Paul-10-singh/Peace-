@@ -4,7 +4,7 @@
  *
  * /welcome - configure and test server welcome messages & welcome DMs (Owner only).
  */
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { reply } = require('../../utils/helpers');
 const { get, set } = require('../../utils/settings');
 const { successEmbed, warningEmbed, commandEmbed } = require('../../utils/decorations');
@@ -16,28 +16,16 @@ const {
 } = require('../../utils/welcome');
 
 module.exports = {
-  ownerOnly: true,
   data: new SlashCommandBuilder()
     .setName('welcome')
-    .setDescription('Configure and test server welcome messages and DMs (Owner only)')
+    .setDescription('Configure and test server welcome cards and DMs (Owner / Admin)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addSubcommand((sub) =>
       sub
         .setName('setup')
-        .setDescription('Set up the welcome message channels and options')
+        .setDescription('Set the channel where welcome member cards will be sent')
         .addChannelOption((o) =>
-          o.setName('channel').setDescription('Channel where welcome messages will be sent').setRequired(true)
-        )
-        .addChannelOption((o) =>
-          o.setName('rules').setDescription('Rules channel to mention in the welcome embed').setRequired(false)
-        )
-        .addChannelOption((o) =>
-          o.setName('chat').setDescription('Chat channel to mention in the welcome embed').setRequired(false)
-        )
-        .addChannelOption((o) =>
-          o.setName('apply').setDescription('Guild application channel to mention in the welcome embed').setRequired(false)
-        )
-        .addRoleOption((o) =>
-          o.setName('role').setDescription('Role to automatically give new members on join').setRequired(false)
+          o.setName('channel').setDescription('Channel where welcome cards will be sent').setRequired(true)
         )
     )
     .addSubcommand((sub) =>
@@ -93,24 +81,15 @@ module.exports = {
       const channel = interaction.options.getChannel('channel');
       if (!channel?.isTextBased()) {
         return reply(interaction, {
-          embeds: [warningEmbed({ description: 'Please choose a valid text channel for welcome messages.' })],
+          embeds: [warningEmbed({ description: 'Please choose a valid text channel for welcome cards.' })],
           ephemeral: true,
         });
       }
-
-      const rules = interaction.options.getChannel('rules');
-      const chat = interaction.options.getChannel('chat');
-      const apply = interaction.options.getChannel('apply');
-      const role = interaction.options.getRole('role');
 
       const updated = {
         ...current,
         enabled: true,
         channelId: channel.id,
-        rulesChannelId: rules ? rules.id : current.rulesChannelId,
-        chatChannelId: chat ? chat.id : current.chatChannelId,
-        applyChannelId: apply ? apply.id : current.applyChannelId,
-        roleId: role ? role.id : current.roleId,
       };
 
       set(guildId, 'welcome', updated);
@@ -118,14 +97,10 @@ module.exports = {
       return reply(interaction, {
         embeds: [
           successEmbed({
-            title: 'Welcome Messages Configured',
+            title: 'Welcome Channel Configured',
             description:
-              `✅ Welcome channel set to <#${channel.id}>\n` +
-              (updated.rulesChannelId ? `• Rules: <#${updated.rulesChannelId}>\n` : '') +
-              (updated.chatChannelId ? `• Chat: <#${updated.chatChannelId}>\n` : '') +
-              (updated.applyChannelId ? `• Guild Apply / Support: <#${updated.applyChannelId}>\n` : '') +
-              (updated.roleId ? `• Auto-Role: <@&${updated.roleId}>\n` : '') +
-              `\nUse \`/welcome test\` to preview channel message or \`/welcome dm action:test\` to preview your Welcome DM!`,
+              `<a:correct:1550504846199758928> Welcome cards will be sent to <#${channel.id}> when new members join.\n\n` +
+              `Use \`/welcome test\` to preview the Member Joined card or \`/welcome dm action:test\` to preview Welcome DM!`,
           }),
         ],
       });
@@ -340,11 +315,7 @@ module.exports = {
     }
 
     if (sub === 'info') {
-      const welcomeChannel = current.channelId ? `<#${current.channelId}>` : 'Auto-detect (`#welcm`/`#welcome`)';
-      const rulesChannel = current.rulesChannelId ? `<#${current.rulesChannelId}>` : 'Default / Auto-detect';
-      const chatChannel = current.chatChannelId ? `<#${current.chatChannelId}>` : 'Default / Auto-detect';
-      const applyChannel = current.applyChannelId ? `<#${current.applyChannelId}>` : 'Default / Auto-detect';
-      const role = current.roleId ? `<@&${current.roleId}>` : 'None';
+      const welcomeChannel = current.channelId ? `<#${current.channelId}>` : '*Not configured (set via `/welcome setup`)*';
       const dmStatus = current.dmEnabled === false ? '🔴 Disabled' : '🟢 Enabled';
       const dmType = current.customDmText ? 'Customized by Server Owner' : 'Default Dynamic Template';
 
@@ -355,10 +326,6 @@ module.exports = {
             description:
               `**Channel Welcome:** ${current.enabled !== false ? '🟢 Enabled' : '🔴 Disabled'}\n` +
               `**Welcome Channel:** ${welcomeChannel}\n` +
-              `**Rules Channel:** ${rulesChannel}\n` +
-              `**Chat Channel:** ${chatChannel}\n` +
-              `**Apply / Support:** ${applyChannel}\n` +
-              `**Auto-Role on Join:** ${role}\n` +
               `**Welcome DM:** ${dmStatus} (${dmType})`,
           }),
         ],

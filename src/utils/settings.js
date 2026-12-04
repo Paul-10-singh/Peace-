@@ -83,6 +83,7 @@ const DEFAULTS = {
   reactionroles: [],
   verification: { roleId: null, removeRoleId: null },
   emojipilot: { enabled: true, targets: {} },
+  trap: { enabled: false, channelId: null, messageId: null, trappedUsers: {} },
 };
 
 function persist() {

@@ -13,6 +13,8 @@ module.exports = {
     const guild = member.guild;
     const config = get(guild.id, 'farewell');
 
+    const roles = member.roles?.cache ? [...member.roles.cache.values()].filter((r) => r.id !== guild.id) : [];
+
     const welcomeUtil = require('../utils/welcome');
     if (config.enabled !== false) {
       const exitChannel = welcomeUtil.resolveExitChannel(guild, config);
@@ -20,6 +22,8 @@ module.exports = {
         const payload = welcomeUtil.buildExitPayload({
           guild,
           user: member.user,
+          member,
+          roles,
           memberCount: guild.memberCount,
         });
 
@@ -30,7 +34,6 @@ module.exports = {
     }
 
     const { buildMemberLeaveLog } = require('../utils/logFormatter');
-    const roles = member.roles?.cache ? [...member.roles.cache.values()].filter((r) => r.id !== guild.id) : [];
     const leftEmbed = buildMemberLeaveLog({
       member,
       roles,

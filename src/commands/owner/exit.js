@@ -4,23 +4,23 @@
  *
  * /exit - configure and test server exit/leave messages (Owner only).
  */
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { reply } = require('../../utils/helpers');
 const { get, set } = require('../../utils/settings');
 const { successEmbed, warningEmbed, commandEmbed } = require('../../utils/decorations');
 const { buildExitPayload, resolveExitChannel } = require('../../utils/welcome');
 
 module.exports = {
-  ownerOnly: true,
   data: new SlashCommandBuilder()
     .setName('exit')
-    .setDescription('Configure and test server exit/leave messages (Owner only)')
+    .setDescription('Configure and test server exit/leave member cards (Owner / Admin)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addSubcommand((sub) =>
       sub
         .setName('setup')
-        .setDescription('Set up the exit message channel')
+        .setDescription('Set up the exit card channel')
         .addChannelOption((o) =>
-          o.setName('channel').setDescription('Channel where exit messages will be sent').setRequired(true)
+          o.setName('channel').setDescription('Channel where exit cards will be sent').setRequired(true)
         )
     )
     .addSubcommand((sub) =>
@@ -86,9 +86,15 @@ module.exports = {
         });
       }
 
+      const roles = interaction.member?.roles?.cache
+        ? [...interaction.member.roles.cache.values()].filter((r) => r.id !== interaction.guild.id)
+        : [];
+
       const payload = buildExitPayload({
         guild: interaction.guild,
         user: interaction.user,
+        member: interaction.member,
+        roles,
         memberCount: interaction.guild.memberCount,
       });
 
@@ -125,7 +131,7 @@ module.exports = {
     }
 
     if (sub === 'info') {
-      const exitChannel = current.channelId ? `<#${current.channelId}>` : 'Auto-detect (`#exit`/`#farewell`)';
+      const exitChannel = current.channelId ? `<#${current.channelId}>` : '*Not configured (set via `/exit setup`)*';
 
       return reply(interaction, {
         embeds: [

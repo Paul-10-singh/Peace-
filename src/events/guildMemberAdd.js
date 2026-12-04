@@ -94,7 +94,6 @@ module.exports = {
         welcomeChannel.send(payload).catch((err) => {
           console.error(`[PeaceX] [Welcome] Could not send welcome message:`, err.message);
         });
-        await sendLog(client, guild.id, 'welcome', payload).catch(() => {});
       }
 
       // Welcome role — correctly inside the config.enabled block

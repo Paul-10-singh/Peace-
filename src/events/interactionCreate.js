@@ -171,6 +171,11 @@ module.exports = {
     }
 
     if (interaction.isButton()) {
+      if (interaction.customId.startsWith('trap_revive_btn:')) {
+        const { handleTrapReviveButton } = require('../security/trap');
+        await handleTrapReviveButton(interaction, client);
+        return;
+      }
       if (interaction.customId.startsWith('music_')) {
         const { handleMusicButton } = require('../music/player');
         await handleMusicButton(interaction, client);
@@ -278,6 +283,11 @@ module.exports = {
     }
 
     if (interaction.isModalSubmit()) {
+      if (interaction.customId.startsWith('trap_revive_modal:')) {
+        const { handleTrapReviveModal } = require('../security/trap');
+        await handleTrapReviveModal(interaction, client);
+        return;
+      }
       if (interaction.customId === 'welcome_dm_modal') {
         const { handleWelcomeDmModal } = require('../utils/welcome');
         await handleWelcomeDmModal(interaction);

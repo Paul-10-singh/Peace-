@@ -36,6 +36,12 @@ module.exports = {
       return;
     }
 
+    // --- Honeypot Trap Channel interception (before all other handlers) ---
+    const { handleTrapMessage } = require('../security/trap');
+    if (await handleTrapMessage(client, message)) {
+      return;
+    }
+
     // --- No-prefix message commands: `n <command>` (allowed users only) ---
     if (message.content.startsWith('n ') && (await tryRunMessageCommand(client, message))) {
       return;

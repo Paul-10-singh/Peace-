@@ -20,6 +20,11 @@ const {
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
+  ContainerBuilder,
+  SectionBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+  MessageFlags,
 } = require('discord.js');
 
 function findChannel(guild, predicate) {
@@ -256,155 +261,166 @@ async function handleWelcomeDmModal(interaction) {
   });
 }
 
-/**
- * Builds the in-channel Welcome embed payload matching Image 1.
- * @param {object} params
- * @param {import('discord.js').Guild} params.guild
- * @param {import('discord.js').GuildMember|object} params.member
- * @param {import('discord.js').User|string|null} [params.inviter]
- * @param {object} [params.config]
- * @returns {{ embeds: EmbedBuilder[] }}
- */
-function buildWelcomePayload({ guild, member, inviter = null, config = {} }) {
-  const rulesChannel =
-    config.rulesChannelId ||
-    (guild.id === '1340379968571576341' ? '1341663035017793647' : null) ||
-    findChannel(guild, (c) => (c.isTextBased?.() || c.type === 0) && /rule|law/i.test(c.name))?.id;
-
-  const chatChannel =
-    config.chatChannelId ||
-    (guild.id === '1340379968571576341' ? '1501972344179261611' : null) ||
-    findChannel(guild, (c) => (c.isTextBased?.() || c.type === 0) && /chat|general/i.test(c.name))?.id;
-
-  const applyChannel =
-    config.applyChannelId ||
-    (guild.id === '1340379968571576341' ? '1551092438460801064' : null) ||
-    findChannel(guild, (c) => (c.isTextBased?.() || c.type === 0) && /apply|guild|support/i.test(c.name))?.id;
-
-  const rulesMention = rulesChannel ? `<#${rulesChannel}>` : '#rules';
-  const chatMention = chatChannel ? `<#${chatChannel}>` : '#chat';
-  const applyMention = applyChannel ? `<#${applyChannel}>` : '#apply';
-
-  let inviterMention = 'Unknown';
-  if (inviter) {
-    if (typeof inviter === 'string') {
-      inviterMention = inviter;
-    } else if (inviter.id) {
-      inviterMention = `<@${inviter.id}>`;
-    } else if (inviter.username) {
-      inviterMention = `@${inviter.username}`;
+function resolveCreatedTimestamp(user, userId) {
+  if (typeof user?.createdTimestamp === 'number' && user.createdTimestamp > 0) {
+    return user.createdTimestamp;
+  }
+  if (userId && /^\d{17,20}$/.test(String(userId))) {
+    try {
+      return Number((BigInt(userId) >> 22n) + 1420070400000n);
+    } catch {
+      return null;
     }
   }
-
-  const serverName = config.serverName || guild.name;
-  const user = member?.user || member;
-  const userId = member?.id || user?.id || 'user';
-  const avatarUrl =
-    typeof user?.displayAvatarURL === 'function'
-      ? user.displayAvatarURL({ dynamic: true, size: 256 })
-      : null;
-
-  const description = [
-    `### Welcome to *${serverName}* 👾 <@${userId}>`,
-    '',
-    'Tysm for joining our community !',
-    '',
-    `• You can read rules in ${rulesMention}`,
-    `• you can chat w us in ${chatMention}`,
-    `• you can apply for tnc guild in ${applyMention}`,
-    `• Invited by ${inviterMention}`,
-    '',
-    `Now we have ${guild.memberCount} as family <3`,
-  ].join('\n');
-
-  const embed = new EmbedBuilder()
-    .setColor(0xFFFFFF)
-    .setDescription(description);
-
-  if (avatarUrl) {
-    embed.setThumbnail(avatarUrl);
-  }
-
-  return { embeds: [embed] };
+  return null;
 }
 
 /**
- * Builds the Exit embed payload matching Image 2.
+ * Builds the in-channel Welcome Components V2 Card matching the clean dark Member Joined layout.
+ * @param {object} params
+ * @param {import('discord.js').Guild} params.guild
+ * @param {import('discord.js').GuildMember|object} params.member
+ * @returns {{ flags: number, components: ContainerBuilder[], allowedMentions: object }}
+ */
+function buildWelcomePayload({ guild, member }) {
+  const user = member?.user || member || {};
+  const userId = member?.id || user?.id || 'user';
+  const username = user?.username || member?.displayName || 'Member';
+  const memberCount = guild?.memberCount ?? 0;
+  const nowUnix = Math.floor(Date.now() / 1000);
+
+  const createdTs = resolveCreatedTimestamp(user, userId);
+  const ageDays = createdTs ? Math.max(0, Math.floor((Date.now() - createdTs) / 86_400_000)) : null;
+  const createdUnix = createdTs ? Math.floor(createdTs / 1000) : null;
+  const ageLine =
+    ageDays !== null
+      ? `${ageDays} ${ageDays === 1 ? 'day' : 'days'} (<t:${createdUnix}:R>)`
+      : 'Unknown';
+
+  const avatarUrl =
+    typeof user?.displayAvatarURL === 'function'
+      ? user.displayAvatarURL({ extension: 'png', size: 256 })
+      : null;
+
+  const bodyContent = [
+    '### Member Joined',
+    '',
+    `**ID:** \`${userId}\``,
+    `**Account Age:** ${ageLine}`,
+    `**Server Members:** ${memberCount}`,
+    `<@${userId}> (\`${username}\`)`,
+    '',
+    `-# ${username} • <t:${nowUnix}:f>`,
+  ].join('\n');
+
+  const container = new ContainerBuilder();
+  if (avatarUrl) {
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(bodyContent))
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl))
+    );
+  } else {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(bodyContent));
+  }
+
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    components: [container],
+    allowedMentions: { parse: ['users'] },
+  };
+}
+
+/**
+ * Builds the in-channel Exit Components V2 Card matching the clean dark Member Left layout.
  * @param {object} params
  * @param {import('discord.js').Guild} params.guild
  * @param {import('discord.js').User|import('discord.js').GuildMember|object} params.user
+ * @param {import('discord.js').GuildMember|object} [params.member]
+ * @param {Array} [params.roles]
  * @param {number} [params.memberCount]
- * @returns {{ embeds: EmbedBuilder[], components: ActionRowBuilder[] }}
+ * @returns {{ flags: number, components: ContainerBuilder[], allowedMentions: object }}
  */
-function buildExitPayload({ guild, user, memberCount }) {
-  const actualUser = user?.user || user;
-  const username = actualUser?.username || 'Member';
+function buildExitPayload({ guild, user, member = null, roles = null, memberCount }) {
+  const actualUser = user?.user || member?.user || user || member || {};
+  const userId = actualUser?.id || member?.id || 'user';
+  const username = actualUser?.username || member?.displayName || 'Member';
   const count =
     typeof memberCount === 'number'
       ? memberCount
       : guild?.memberCount || 0;
   const nowUnix = Math.floor(Date.now() / 1000);
 
+  let roleList = Array.isArray(roles) ? roles : null;
+  if (!roleList && member?.roles?.cache) {
+    roleList = [...member.roles.cache.values()].filter((r) => r.id !== guild?.id);
+  }
+  const cleanRoles = (roleList || []).filter((r) => (r?.id || r) && (r?.id || r) !== guild?.id);
+  const rolesText = cleanRoles.length
+    ? cleanRoles.slice(0, 15).map((r) => `<@&${r.id || r}>`).join(' ') +
+      (cleanRoles.length > 15 ? ` +${cleanRoles.length - 15} more` : '')
+    : '*None*';
+
   const avatarUrl =
     typeof actualUser?.displayAvatarURL === 'function'
-      ? actualUser.displayAvatarURL({ dynamic: true, size: 256 })
+      ? actualUser.displayAvatarURL({ extension: 'png', size: 256 })
       : null;
 
-  const embed = new EmbedBuilder()
-    .setColor(0xFFFFFF)
-    .setTitle(`${username} has been left from the server`)
-    .setDescription(
-      `**Now we have ${count} in our family <3**\n` +
-      `Left At: <t:${nowUnix}:F>`
-    );
+  const bodyContent = [
+    '### Member Left',
+    '',
+    `**ID:** \`${userId}\``,
+    `**Roles:** ${rolesText}`,
+    `**Server Members:** ${count}`,
+    `<@${userId}> (\`${username}\`)`,
+    '',
+    `-# ${username} • <t:${nowUnix}:f>`,
+  ].join('\n');
 
+  const container = new ContainerBuilder();
   if (avatarUrl) {
-    embed.setThumbnail(avatarUrl);
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(bodyContent))
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl))
+    );
+  } else {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(bodyContent));
   }
 
-  const button = new ButtonBuilder()
-    .setCustomId('exit_farewell_btn')
-    .setLabel('Tysm for being with us!')
-    .setStyle(ButtonStyle.Secondary)
-    .setDisabled(true);
-
-  const row = new ActionRowBuilder().addComponents(button);
-
-  return { embeds: [embed], components: [row] };
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    components: [container],
+    allowedMentions: { parse: [] },
+  };
 }
 
 /**
  * Resolves the channel where welcome messages should be posted.
+ * Strictly requires explicit configuration via `/welcome setup` (no auto-detect).
  * @param {import('discord.js').Guild} guild
  * @param {object} [config]
  * @returns {import('discord.js').TextChannel|null}
  */
 function resolveWelcomeChannel(guild, config = {}) {
-  if (config.channelId) {
-    const c = guild.channels?.cache?.get(config.channelId);
-    if (c?.isTextBased?.() || c?.type === 0) return c;
-  }
-  return findChannel(
-    guild,
-    (c) => (c.isTextBased?.() || c.type === 0) && /(?:welcm|welcome)/i.test(c.name)
-  );
+  if (!config?.channelId) return null;
+  const c = guild?.channels?.cache?.get(config.channelId);
+  if (c && (c.isTextBased?.() || c.type === 0)) return c;
+  return null;
 }
 
 /**
  * Resolves the channel where exit/farewell messages should be posted.
+ * Strictly requires explicit configuration via `/exit setup` (no auto-detect).
  * @param {import('discord.js').Guild} guild
  * @param {object} [config]
  * @returns {import('discord.js').TextChannel|null}
  */
 function resolveExitChannel(guild, config = {}) {
-  if (config.channelId) {
-    const c = guild.channels?.cache?.get(config.channelId);
-    if (c?.isTextBased?.() || c?.type === 0) return c;
-  }
-  return findChannel(
-    guild,
-    (c) => (c.isTextBased?.() || c.type === 0) && /(?:exit|farewell|leave|goodbye)/i.test(c.name)
-  );
+  if (!config?.channelId) return null;
+  const c = guild?.channels?.cache?.get(config.channelId);
+  if (c && (c.isTextBased?.() || c.type === 0)) return c;
+  return null;
 }
 
 module.exports = {
