@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Peace✘ ᴾᴿᴼ — Discord Security & Control Dashboard</title>
+  <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -24,7 +25,6 @@
 
         <div class="nav-links" id="navLinks">
           <button class="nav-link active" data-view="landing" onclick="navigateTo('/')">Overview</button>
-          <button class="nav-link" onclick="scrollToSimulator()">3D Previews</button>
           <button class="nav-link" data-view="dashboard" onclick="openDashboardOrLogin()">Dashboard</button>
           <a class="nav-link" id="navSupportLink" href="#" target="_blank" rel="noopener">Support</a>
         </div>
@@ -43,25 +43,76 @@
           </div>
         </div>
 
-        <div class="hero-header">
-          <h1 class="hero-title" id="heroTitle">Zero-Trust Discord Defense, Smooth as Glass.</h1>
-          <p class="hero-sub">
-            Configure every protection on Discord or on the Web — real-time single-brain sync just like Carl-bot &amp; Sapphire, powered by Peace✘.
-          </p>
-          <div class="hero-telemetry">
-            <span class="telemetry-chip"><span class="pulse-dot"></span> <span id="statStatus">Online</span></span>
-            <span class="telemetry-chip"><strong id="statGuilds">0</strong> Servers</span>
-            <span class="telemetry-chip"><strong id="statUsers">0</strong> Members</span>
-            <span class="telemetry-chip"><strong id="statCommands">99</strong> Commands</span>
-            <span class="telemetry-chip"><strong id="statPing">--</strong> ms Ping</span>
+        <div class="hero-intro-grid">
+          <div class="planet-horizon" aria-hidden="true"></div>
+          <div class="hero-header">
+            <div class="hero-eyebrow"><span class="pulse-dot"></span> PEACEX SECURITY SYSTEMS · ONLINE</div>
+            <h1 class="hero-title" id="heroTitle">A safer space<br /><span>for your server.</span></h1>
+            <p class="hero-sub">
+              Keep your Discord community in orbit with anti-raid, scam defense, and automation — all in one calm control room.
+            </p>
+            <div class="hero-ctas">
+              <a class="btn-pill btn-amber" href="/auth/login">Connect Discord <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="hero-telemetry">
+              <span class="telemetry-chip"><span class="pulse-dot"></span> <span id="statStatus">Online</span></span>
+              <span class="telemetry-chip"><strong id="statGuilds">0</strong> Servers</span>
+              <span class="telemetry-chip"><strong id="statUsers">0</strong> Members</span>
+              <span class="telemetry-chip"><strong id="statCommands">99</strong> Commands</span>
+              <span class="telemetry-chip"><strong id="statPing">--</strong> ms Ping</span>
+            </div>
+          </div>
+
+          <div class="orbit-scene" id="heroOrbit" role="img" aria-label="Animated 3D orbit of PeaceX security modules">
+            <div class="orbit-scene-glow"></div>
+            <div class="orbit-ring orbit-ring-outer"></div>
+            <div class="orbit-ring orbit-ring-inner"></div>
+            <div class="orbit-core">
+              <div class="orbit-core-mark">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <path d="M32 6 52 14v15c0 13-8 23-20 29C20 52 12 42 12 29V14L32 6Z" fill="none" stroke="currentColor" stroke-width="2.5" />
+                  <path d="m23 32 6 6 13-14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" />
+                </svg>
+              </div>
+              <span class="orbit-core-label">PEACEX CORE</span>
+              <span class="orbit-core-status"><span class="pulse-dot"></span> ALL SYSTEMS LIVE</span>
+            </div>
+            <div class="orbit-image orbit-image-one" aria-hidden="true">
+              <span class="orbit-image-badge">
+                <svg viewBox="0 0 24 24"><path d="M12 3 21 8v8l-9 5-9-5V8l9-5Z"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+              </span>
+              <span class="orbit-image-label">SHIELD</span>
+            </div>
+            <div class="orbit-image orbit-image-two" aria-hidden="true">
+              <span class="orbit-image-badge">
+                <svg viewBox="0 0 24 24"><path d="m13 2-3 8H5l6 12 3-8h5L13 2Z"/></svg>
+              </span>
+              <span class="orbit-image-label">AUTOMATION</span>
+            </div>
+            <div class="orbit-image orbit-image-three" aria-hidden="true">
+              <span class="orbit-image-badge">
+                <svg viewBox="0 0 24 24"><path d="M12 3 20 7v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V7l8-4Z"/><path d="M9 12h6"/></svg>
+              </span>
+              <span class="orbit-image-label">ANTI-RAID</span>
+            </div>
+            <div class="orbit-image orbit-image-four" aria-hidden="true">
+              <span class="orbit-image-badge">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.6 2.8-.2-.1a1.7 1.7 0 0 0-1.8.2l-.2.1h-3.2l-.1-.2a1.7 1.7 0 0 0-1.5-1.1h-.3l-1.6-2.8.1-.2A1.7 1.7 0 0 0 9 14l-.2-.2v-3.2l.2-.1a1.7 1.7 0 0 0 1.1-1.5v-.3l2.8-1.6.2.1a1.7 1.7 0 0 0 1.8.2l.2-.1 2.8 1.6-.1.2a1.7 1.7 0 0 0-.2 1.8l.1.2v3.2Z"/></svg>
+              </span>
+              <span class="orbit-image-label">CONTROL</span>
+            </div>
+            <div class="orbit-caption"><span class="orbit-caption-line"></span> ONE BOT. ONE LIVE BRAIN.</div>
           </div>
         </div>
 
-        <!-- 3-Column 3D Specular Showcase Cards (Matching Reference) -->
-        <div class="cards-3d-grid" id="showcaseGrid"></div>
+        <div class="showcase-heading">
+          <span class="section-kicker">BUILT FOR PEACE OF MIND</span>
+          <h2>Protection that moves <span>with your community.</span></h2>
+        </div>
+        <div class="cards-3d-grid reveal-on-scroll" id="showcaseGrid"></div>
 
         <!-- Live Interactive 3D Simulator -->
-        <div class="simulator-section" id="simulatorSection">
+        <div class="simulator-section reveal-on-scroll" id="simulatorSection">
           <div class="section-head">
             <div>
               <h2>Interactive Live Module Simulator</h2>
@@ -94,6 +145,32 @@
             </div>
           </div>
         </div>
+
+        <footer class="space-footer reveal-on-scroll" id="siteFooter">
+          <div class="footer-main">
+            <div class="footer-copy">
+              <span class="footer-kicker">KEEP YOUR COMMUNITY IN ORBIT</span>
+              <h2 class="footer-title">Let’s keep<br /><span>it peaceful.</span></h2>
+              <p>Need a hand or ready to add Peace✘ to your server? We’re one click away.</p>
+              <div class="footer-actions">
+                <a class="btn-pill btn-amber" id="footerSupportLink" href="#" target="_blank" rel="noopener">Message support <span aria-hidden="true">↗</span></a>
+                <button class="btn-pill btn-dark" id="developerInfoBtn" type="button" aria-haspopup="dialog" aria-controls="developerModal" aria-expanded="false" onclick="openDeveloperInfo()">Developer Info <span aria-hidden="true">↗</span></button>
+                <a class="btn-pill btn-dark" id="footerInviteLink" href="#" target="_blank" rel="noopener">Invite Peace✘ <span aria-hidden="true">↗</span></a>
+              </div>
+            </div>
+            <div class="footer-mark" aria-hidden="true">
+              <div class="footer-mark-orbit">
+                <span class="footer-mark-track"></span>
+                <span class="footer-mark-core">✘</span>
+                <span class="footer-mark-satellite"></span>
+              </div>
+            </div>
+          </div>
+          <div class="footer-bottom">
+            <span>© <span id="copyrightYear">2026</span> Peace✘ ᴾᴿᴼ. All rights reserved.</span>
+            <span class="footer-signature">SECURITY · COMMUNITY · PEACE OF MIND</span>
+          </div>
+        </footer>
       </section>
 
       <!-- ═════════════════════ DASHBOARD VIEW ═════════════════════ -->
@@ -107,7 +184,10 @@
                 Showing servers where you hold <strong>Server Owner</strong> or <strong>Administrator</strong> permissions.
               </p>
             </div>
-            <button class="btn-pill btn-dark" onclick="loadMeAndGuilds()">↻ Refresh Servers</button>
+            <button class="btn-pill btn-dark refresh-servers-btn" id="refreshServersBtn" type="button" onclick="refreshServers(this)" title="Reload your manageable server list">
+              <span class="refresh-servers-icon" aria-hidden="true">↻</span>
+              <span>Refresh Servers</span>
+            </button>
           </div>
           <div class="server-grid" id="serverGrid"></div>
         </div>
@@ -124,13 +204,13 @@
                 </div>
               </div>
 
-              <button class="side-btn active" onclick="switchDashTab('overview', this)">📊 Overview</button>
-              <button class="side-btn" onclick="switchDashTab('security', this)">🛡️ Security &amp; Shields</button>
-              <button class="side-btn" onclick="switchDashTab('antibot', this)">🤖 Anti-Bot &amp; Whitelist</button>
-              <button class="side-btn" onclick="switchDashTab('scamguard', this)">🚫 Scam Image Guard</button>
-              <button class="side-btn" onclick="switchDashTab('trap', this)">🕸️ Honeypot Trap</button>
-              <button class="side-btn" onclick="switchDashTab('welcome', this)">👋 Welcome &amp; Exit Cards</button>
-              <button class="side-btn" onclick="switchDashTab('embed', this)">🎨 Logs &amp; Card Builder</button>
+              <button class="side-btn active" data-dash-tab="overview" onclick="switchDashTab('overview', this)"><span class="animated-emoji" aria-hidden="true">📊</span> Overview</button>
+              <button class="side-btn" data-dash-tab="security" onclick="switchDashTab('security', this)"><span class="animated-emoji" aria-hidden="true">🛡️</span> Security &amp; Shields</button>
+              <button class="side-btn" data-dash-tab="antibot" onclick="switchDashTab('antibot', this)"><span class="animated-emoji" aria-hidden="true">🤖</span> Anti-Bot &amp; Whitelist</button>
+              <button class="side-btn" data-dash-tab="scamguard" onclick="switchDashTab('scamguard', this)"><span class="animated-emoji" aria-hidden="true">🚫</span> Scam Image Guard</button>
+              <button class="side-btn" data-dash-tab="trap" onclick="switchDashTab('trap', this)"><span class="animated-emoji" aria-hidden="true">🕸️</span> Honeypot Trap</button>
+              <button class="side-btn" data-dash-tab="welcome" onclick="switchDashTab('welcome', this)"><span class="animated-emoji" aria-hidden="true">👋</span> Welcome &amp; Exit Cards</button>
+              <button class="side-btn" data-dash-tab="embed" onclick="switchDashTab('embed', this)"><span class="animated-emoji" aria-hidden="true">🎨</span> Logs &amp; Card Builder</button>
 
               <div style="border-top: 1px solid rgba(255,255,255,0.07); margin: 8px 0;"></div>
               <button class="side-btn" onclick="backToServers()">← Switch Server</button>
@@ -144,6 +224,36 @@
   </div>
 
   <div class="toast-pill" id="toastPill">Saved</div>
+
+  <div class="developer-modal" id="developerModal" aria-hidden="true">
+    <button class="developer-modal-scrim" type="button" tabindex="-1" aria-label="Close developer information" onclick="closeDeveloperInfo()"></button>
+    <section class="developer-card" role="dialog" aria-modal="true" aria-labelledby="developerName" aria-describedby="developerBio">
+      <div class="developer-banner">
+        <div class="developer-banner-orbit" aria-hidden="true"></div>
+        <button class="developer-dialog-close" type="button" aria-label="Close developer information" onclick="closeDeveloperInfo()">×</button>
+      </div>
+      <div class="developer-profile">
+        <div class="developer-avatar" aria-hidden="true">AX</div>
+        <div class="developer-name-row">
+          <h2 id="developerName">ACE XD</h2>
+          <span class="developer-role">✦ Developer</span>
+        </div>
+        <p class="developer-handle">@c4rolin_smith</p>
+        <div class="developer-separator"></div>
+        <h3>About me</h3>
+        <p class="developer-bio" id="developerBio">Building Peace✘ and tools that help keep Discord communities safe.</p>
+        <div class="developer-profile-tags">
+          <span>Founder</span>
+          <span>Peace✘ Developer</span>
+        </div>
+        <div class="developer-project">
+          <span class="developer-project-icon" aria-hidden="true">✘</span>
+          <span><strong>Working on</strong><br />Peace✘ Discord Security</span>
+          <span class="developer-project-status">ACTIVE</span>
+        </div>
+      </div>
+    </section>
+  </div>
 
   <script src="/app.js"></script>
 </body>

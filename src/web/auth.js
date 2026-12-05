@@ -12,12 +12,16 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { PermissionFlagsBits } = require('discord.js');
 const { isBotOwner } = require('../utils/owners');
 
 const SESSION_COOKIE = 'peacex_session';
 const STATE_COOKIE = 'peacex_oauth_state';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const SESSION_COOKIE_PART_BYTES = 3800;
+const MAX_SESSION_COOKIE_PARTS = 3;
+const MAX_SESSION_TOKEN_BYTES = SESSION_COOKIE_PART_BYTES * MAX_SESSION_COOKIE_PARTS;
 const ADMIN_BIT = 0x8n;
 
 let cachedSecret = null;
@@ -42,14 +46,6 @@ function getSessionSecret() {
   return cachedSecret;
 }
 
-function b64urlEncode(bufOrStr) {
-  return Buffer.from(bufOrStr)
-    .toString('base64')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/g, '');
-}
-
 function b64urlDecode(str) {
   const padded = String(str).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
   return Buffer.from(padded, 'base64').toString('utf8');
@@ -57,7 +53,7 @@ function b64urlDecode(str) {
 
 function signPayload(data) {
   const json = JSON.stringify(data);
-  const body = b64urlEncode(json);
+  const body = `z${zlib.deflateRawSync(Buffer.from(json)).toString('base64url')}`;
   const sig = crypto.createHmac('sha256', getSessionSecret()).update(body).digest('base64url');
   return `${body}.${sig}`;
 }
@@ -75,7 +71,10 @@ function verifyToken(token) {
   }
 
   try {
-    const parsed = JSON.parse(b64urlDecode(body));
+    const json = body.startsWith('z')
+      ? zlib.inflateRawSync(Buffer.from(body.slice(1), 'base64url')).toString('utf8')
+      : b64urlDecode(body);
+    const parsed = JSON.parse(json);
     if (parsed.exp && Date.now() > parsed.exp) return null;
     return parsed;
   } catch {
@@ -140,13 +139,53 @@ function getOAuthConfig(req, client = null) {
 
 function getSession(req) {
   const cookies = parseCookies(req);
-  const raw = cookies[SESSION_COOKIE];
+  let raw = cookies[SESSION_COOKIE];
+  if (!raw) {
+    const parts = [];
+    for (let i = 0; i < MAX_SESSION_COOKIE_PARTS; i += 1) {
+      const part = cookies[`${SESSION_COOKIE}_${i}`];
+      if (!part) break;
+      parts.push(part);
+    }
+    raw = parts.join('');
+  }
   if (!raw) return null;
   return verifyToken(raw);
 }
 
+function buildSessionCookieHeaders(token, secure) {
+  const cookies = [];
+  if (Buffer.byteLength(token) <= SESSION_COOKIE_PART_BYTES) {
+    cookies.push(buildCookieHeader(SESSION_COOKIE, token, {
+      maxAgeSec: SESSION_TTL_MS / 1000,
+      secure,
+    }));
+    for (let i = 0; i < MAX_SESSION_COOKIE_PARTS; i += 1) {
+      cookies.push(buildCookieHeader(`${SESSION_COOKIE}_${i}`, '', { maxAgeSec: 0, secure }));
+    }
+    return cookies;
+  }
+
+  const parts = [];
+  for (let offset = 0; offset < token.length; offset += SESSION_COOKIE_PART_BYTES) {
+    parts.push(token.slice(offset, offset + SESSION_COOKIE_PART_BYTES));
+  }
+  if (parts.length > MAX_SESSION_COOKIE_PARTS) {
+    throw new Error('Dashboard session data exceeds the browser cookie size limit');
+  }
+
+  cookies.push(buildCookieHeader(SESSION_COOKIE, '', { maxAgeSec: 0, secure }));
+  for (let i = 0; i < MAX_SESSION_COOKIE_PARTS; i += 1) {
+    cookies.push(buildCookieHeader(`${SESSION_COOKIE}_${i}`, parts[i] || '', {
+      maxAgeSec: parts[i] ? SESSION_TTL_MS / 1000 : 0,
+      secure,
+    }));
+  }
+  return cookies;
+}
+
 function createSessionToken(user, guilds) {
-  // Keep only fields needed by dashboard so cookie stays tiny (< 3 KB)
+  // Keep only dashboard fields to keep the compressed session cookie small.
   const slimGuilds = (Array.isArray(guilds) ? guilds : [])
     .filter((g) => {
       if (!g?.id) return false;
@@ -166,7 +205,7 @@ function createSessionToken(user, guilds) {
       permissions: String(g.permissions || '0'),
     }));
 
-  return signPayload({
+  const payload = {
     user: {
       id: user.id,
       username: user.username,
@@ -175,7 +214,16 @@ function createSessionToken(user, guilds) {
     },
     guilds: slimGuilds,
     exp: Date.now() + SESSION_TTL_MS,
-  });
+  };
+  let token = signPayload(payload);
+  while (Buffer.byteLength(token) > MAX_SESSION_TOKEN_BYTES && payload.guilds.length > 0) {
+    payload.guilds.pop();
+    token = signPayload(payload);
+  }
+  if (Buffer.byteLength(token) > MAX_SESSION_TOKEN_BYTES) {
+    throw new Error('Dashboard session data exceeds the browser cookie size limit');
+  }
+  return token;
 }
 
 async function canManageGuild(client, session, guildId) {
@@ -302,7 +350,7 @@ async function handleCallback(req, res, client, urlObj) {
 
     res.writeHead(302, {
       'Set-Cookie': [
-        buildCookieHeader(SESSION_COOKIE, sessionToken, { maxAgeSec: SESSION_TTL_MS / 1000, secure }),
+        ...buildSessionCookieHeaders(sessionToken, secure),
         buildCookieHeader(STATE_COOKIE, '', { maxAgeSec: 0, secure }),
       ],
       Location: '/dashboard',
@@ -318,7 +366,12 @@ function handleLogout(req, res) {
   const secure = isHttpsRequest(req);
   res.writeHead(200, {
     'Content-Type': 'application/json',
-    'Set-Cookie': buildCookieHeader(SESSION_COOKIE, '', { maxAgeSec: 0, secure }),
+    'Set-Cookie': [
+      buildCookieHeader(SESSION_COOKIE, '', { maxAgeSec: 0, secure }),
+      ...Array.from({ length: MAX_SESSION_COOKIE_PARTS }, (_, i) =>
+        buildCookieHeader(`${SESSION_COOKIE}_${i}`, '', { maxAgeSec: 0, secure })
+      ),
+    ],
   });
   res.end(JSON.stringify({ ok: true }));
 }
@@ -330,6 +383,7 @@ module.exports = {
   verifyToken,
   parseCookies,
   getSession,
+  buildSessionCookieHeaders,
   createSessionToken,
   getOAuthConfig,
   canManageGuild,

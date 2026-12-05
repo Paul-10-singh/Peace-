@@ -11,6 +11,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { URL } = require('node:url');
 const { ANSI } = require('../utils/decorations');
 const { handleLogin, handleCallback, handleLogout } = require('./auth');
 const { handleApiRequest } = require('./api');

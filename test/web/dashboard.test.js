@@ -3,6 +3,8 @@ import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
 const http = require('http');
+const crypto = require('crypto');
+const { pathToFileURL } = require('url');
 const { PermissionFlagsBits } = require('discord.js');
 const settings = require('../../src/utils/settings');
 const antiBot = require('../../src/security/antiBot');
@@ -132,7 +134,19 @@ describe('Peace✘ 3D Web Dashboard & Discord Live Sync API', () => {
     const htmlRes = await fetch(`${baseUrl}/`);
     expect(htmlRes.status).toBe(200);
     const html = await htmlRes.text();
-    expect(html).toContain('Zero-Trust Discord Defense');
+    expect(html).toContain('for your server.');
+    expect(html).toContain('orbit-image-four');
+    expect(html).toContain('id="siteFooter"');
+    expect(html).toContain('id="developerInfoBtn"');
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('All rights reserved.');
+    expect(html).toContain('href="/favicon.png"');
+    expect(html).not.toContain('Explore the live preview');
+    expect(html).not.toContain('3D Previews');
+
+    const faviconRes = await fetch(`${baseUrl}/favicon.png`);
+    expect(faviconRes.status).toBe(200);
+    expect(faviconRes.headers.get('content-type')).toBe('image/png');
 
     const cssRes = await fetch(`${baseUrl}/styles.css`);
     expect(cssRes.status).toBe(200);
@@ -143,6 +157,51 @@ describe('Peace✘ 3D Web Dashboard & Discord Live Sync API', () => {
     expect(stats.bot.guildCount).toBe(1);
     expect(stats.bot.userCount).toBe(1120);
     expect(stats.bot.commandCount).toBe(99);
+  });
+
+  it('serves the dashboard shell for selected-server refresh URLs', async () => {
+    const response = await fetch(`${baseUrl}/dashboard?guildId=${guildId}&tab=security`);
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('id="refreshServersBtn"');
+    expect(html).toContain('data-dash-tab="security"');
+  });
+
+  it('routes API and OAuth requests when the global URL parser is patched for Windows paths', async () => {
+    const NativeURL = global.URL;
+    global.URL = class extends NativeURL {
+      constructor(input, base) {
+        if (typeof input === 'string' && !/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(input)) {
+          try {
+            super(pathToFileURL(input).href, base);
+            return;
+          } catch {}
+        }
+        super(input, base);
+      }
+
+      get pathname() {
+        const raw = super.pathname;
+        if (this.protocol === 'file:') {
+          let decoded = decodeURIComponent(raw);
+          if (process.platform === 'win32') {
+            decoded = decoded.replace(/^\/([a-zA-Z]:)/, '$1');
+          }
+          return decoded;
+        }
+        return raw;
+      }
+    };
+
+    try {
+      const statsRes = await fetch(`${baseUrl}/api/stats`);
+      expect(statsRes.headers.get('content-type')).toContain('application/json');
+
+      const loginRes = await fetch(`${baseUrl}/auth/login`, { redirect: 'manual' });
+      expect(loginRes.status).toBe(302);
+    } finally {
+      global.URL = NativeURL;
+    }
   });
 
   it('verifies HMAC session tokens and rejects tampered cookies', () => {
@@ -157,6 +216,28 @@ describe('Peace✘ 3D Web Dashboard & Discord Live Sync API', () => {
 
     const tampered = `${token.slice(0, -2)}xx`;
     expect(auth.verifyToken(tampered)).toBeNull();
+  });
+
+  it('keeps large OAuth sessions within browser cookie limits', () => {
+    const guilds = Array.from({ length: 75 }, (_, i) => ({
+      id: String(100000000000000000 + i),
+      name: `Managed server ${i} ${'x'.repeat(20)}`,
+      icon: crypto.createHash('sha256').update(`guild-${i}`).digest('hex'),
+      owner: false,
+      permissions: String(PermissionFlagsBits.Administrator),
+    }));
+
+    const token = auth.createSessionToken({ id: adminId, username: 'AdminUser' }, guilds);
+    const cookieHeaders = auth.buildSessionCookieHeaders(token, false);
+    const requestCookie = cookieHeaders
+      .filter((header) => !header.includes('Max-Age=0'))
+      .map((header) => header.split(';', 1)[0])
+      .join('; ');
+    const session = auth.getSession({ headers: { cookie: requestCookie } });
+
+    expect(cookieHeaders.filter((header) => !header.includes('Max-Age=0')).length).toBeGreaterThan(1);
+    expect(session.user.id).toBe(adminId);
+    expect(session.guilds).toHaveLength(guilds.length);
   });
 
   it('blocks unauthenticated and non-admin users from guild endpoints (401 / 403)', async () => {

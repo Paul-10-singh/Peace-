@@ -13,6 +13,18 @@ const state = {
   showcaseMode: 'security',
 };
 
+const DASHBOARD_TABS = new Set([
+  'overview',
+  'security',
+  'antibot',
+  'scamguard',
+  'trap',
+  'welcome',
+  'embed',
+]);
+
+let developerInfoOpener = null;
+
 function esc(val) {
   return String(val ?? '')
     .replace(/&/g, '&amp;')
@@ -20,6 +32,51 @@ function esc(val) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function animatedEmoji(symbol) {
+  return `<span class="animated-emoji" aria-hidden="true">${symbol}</span>`;
+}
+
+function openDeveloperInfo() {
+  const modal = document.getElementById('developerModal');
+  if (modal.classList.contains('is-open')) return;
+
+  developerInfoOpener = document.activeElement;
+  modal.classList.add('is-open');
+  modal.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('developer-modal-open');
+  document.getElementById('developerInfoBtn').setAttribute('aria-expanded', 'true');
+  document.addEventListener('keydown', handleDeveloperModalKeydown);
+  window.setTimeout(() => {
+    if (modal.classList.contains('is-open')) modal.querySelector('.developer-dialog-close').focus();
+  }, 0);
+}
+
+function closeDeveloperInfo() {
+  const modal = document.getElementById('developerModal');
+  if (!modal.classList.contains('is-open')) return;
+
+  modal.classList.remove('is-open');
+  modal.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('developer-modal-open');
+  document.getElementById('developerInfoBtn').setAttribute('aria-expanded', 'false');
+  document.removeEventListener('keydown', handleDeveloperModalKeydown);
+  if (developerInfoOpener instanceof HTMLElement) developerInfoOpener.focus();
+  developerInfoOpener = null;
+}
+
+function handleDeveloperModalKeydown(event) {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeDeveloperInfo();
+    return;
+  }
+
+  if (event.key === 'Tab') {
+    event.preventDefault();
+    document.querySelector('.developer-dialog-close').focus();
+  }
 }
 
 function showToast(msg, isError = false) {
@@ -59,12 +116,68 @@ function bind3DCards(root = document) {
   });
 }
 
+function bindHeroInteractions() {
+  const scene = document.getElementById('heroOrbit');
+  if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  scene.addEventListener('pointermove', (event) => {
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+    const rect = scene.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    scene.style.setProperty('--scene-rotate-x', `${(-y * 9).toFixed(2)}deg`);
+    scene.style.setProperty('--scene-rotate-y', `${(x * 11).toFixed(2)}deg`);
+  });
+
+  scene.addEventListener('pointerleave', () => {
+    scene.style.setProperty('--scene-rotate-x', '0deg');
+    scene.style.setProperty('--scene-rotate-y', '0deg');
+  });
+}
+
+function bindScrollReveals() {
+  const targets = document.querySelectorAll('.reveal-on-scroll');
+  if (!('IntersectionObserver' in window)) {
+    targets.forEach((target) => target.classList.add('is-visible'));
+    return;
+  }
+
+  const observer = new IntersectionObserver((entries, activeObserver) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('is-visible');
+      activeObserver.unobserve(entry.target);
+    });
+  }, { threshold: 0.12 });
+
+  targets.forEach((target) => observer.observe(target));
+}
+
 /* ── Navigation & Routing ───────────────────────────────────────────────── */
+function dashboardUrl(guildId = state.activeGuildId, tab = state.activeTab) {
+  if (!guildId) return '/dashboard';
+  const params = new URLSearchParams({
+    guildId: String(guildId),
+    tab: DASHBOARD_TABS.has(tab) ? tab : 'overview',
+  });
+  return `/dashboard?${params}`;
+}
+
+function updateDashboardUrl(guildId = state.activeGuildId, tab = state.activeTab) {
+  history.replaceState(history.state, '', dashboardUrl(guildId, tab));
+}
+
+function setActiveDashboardTab(tab) {
+  document.querySelectorAll('.dash-sidebar .side-btn[data-dash-tab]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.dashTab === tab);
+  });
+}
+
 function navigateTo(route) {
   if (route === '/dashboard') {
     document.getElementById('landingView').classList.add('hidden');
     document.getElementById('dashboardView').classList.remove('hidden');
-    history.pushState({}, '', '/dashboard');
+    history.pushState({}, '', dashboardUrl());
   } else {
     document.getElementById('dashboardView').classList.add('hidden');
     document.getElementById('landingView').classList.remove('hidden');
@@ -79,15 +192,6 @@ function updateNavHighlight(route) {
     if (!view) return;
     btn.classList.toggle('active', (route === '/dashboard' && view === 'dashboard') || (route !== '/dashboard' && view === 'landing'));
   });
-}
-
-function scrollToSimulator() {
-  if (!document.getElementById('landingView').classList.contains('hidden')) {
-    document.getElementById('simulatorSection').scrollIntoView({ behavior: 'smooth' });
-  } else {
-    navigateTo('/');
-    setTimeout(() => document.getElementById('simulatorSection').scrollIntoView({ behavior: 'smooth' }), 100);
-  }
 }
 
 function openDashboardOrLogin() {
@@ -236,51 +340,134 @@ function renderShowcaseCards() {
 }
 
 /* ── Live Module Simulator ──────────────────────────────────────────────── */
+const DEMO_MEMBER_NAMES = [
+  'NovaByte',
+  'OrbitFox',
+  'LunarEcho',
+  'PixelComet',
+  'NebulaMint',
+  'StellarPanda',
+  'CosmicRider',
+  'BlueQuasar',
+];
+
+function randomDemoInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function randomDemoItem(items) {
+  return items[randomDemoInt(0, items.length - 1)];
+}
+
+function randomDemoId() {
+  let id = String(randomDemoInt(1, 9));
+  while (id.length < 18) id += String(randomDemoInt(0, 9));
+  return id;
+}
+
+function createDemoMember(name = randomDemoItem(DEMO_MEMBER_NAMES)) {
+  const accountAgeDays = randomDemoInt(21, 1200);
+  const accountAgeMonths = Math.max(1, Math.floor(accountAgeDays / 30));
+  const accountAgeLabel = accountAgeMonths >= 12
+    ? `${Math.floor(accountAgeMonths / 12)} years ago`
+    : `${accountAgeMonths} months ago`;
+  const eventDate = new Date(Date.now() - randomDemoInt(1, 60) * 86400000 - randomDemoInt(0, 86399) * 1000);
+  const timestamp = new Intl.DateTimeFormat(undefined, {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(eventDate);
+
+  return {
+    id: randomDemoId(),
+    name,
+    username: `${name.toLowerCase()}_${randomDemoInt(100, 9999)}`,
+    initials: name.slice(0, 2).toUpperCase(),
+    avatarTone: randomDemoInt(1, 4),
+    accountAgeDays,
+    accountAgeLabel,
+    memberCount: randomDemoInt(35, 5000),
+    roles: [...new Set([
+      randomDemoItem(['Explorer', 'Builder', 'Voyager', 'Verified', 'Artist', 'Community']),
+      randomDemoItem(['Helper', 'Night Owl', 'Creator', 'Member', 'Event Crew', 'Gamer']),
+    ])],
+    timestamp,
+  };
+}
+
+const welcomeDemoMember = createDemoMember();
+const DEMO_MEMBERS = {
+  welcome: welcomeDemoMember,
+  exit: createDemoMember(randomDemoItem(DEMO_MEMBER_NAMES.filter((name) => name !== welcomeDemoMember.name))),
+};
+
+const DEMO_ANTIBOT_EVENT = {
+  serverName: randomDemoItem(['Starfall Station', 'Blue Nebula', 'Pixel Orbit', 'Nova Colony']),
+  ownerName: randomDemoItem(DEMO_MEMBER_NAMES),
+  ownerId: randomDemoId(),
+  botName: randomDemoItem(['OrbitGuard', 'NovaShield', 'StellarHelper', 'CometSentinel']),
+  botId: randomDemoId(),
+};
+
 const SIM_DATA = {
   welcome: {
     title: 'Components V2 Member Joined Card',
-    desc: 'Configured via /welcome setup channel or directly on the Web Dashboard. Shows user ID, exact account age, member count, and avatar thumbnail without auto-detect clutter.',
-    render: () => `
+    desc: 'Configured via /welcome setup channel or directly on the Web Dashboard. Shows randomized sample identity, account age, member count, and event time.',
+    render: () => {
+      const member = DEMO_MEMBERS.welcome;
+      return `
       <div class="discord-v2-card">
         <div>
-          <div style="font-size:17px; font-weight:700; margin-bottom:12px;">Member Joined</div>
+          <div class="discord-sample-heading">
+            <strong>Member Joined</strong>
+            <span class="discord-demo-tag">SAMPLE</span>
+          </div>
           <div style="font-size:13.5px; line-height:1.75; color:#d2d4dc;">
-            <div><strong>ID:</strong> <span class="discord-code">1535951318441664604</span></div>
-            <div><strong>Account Age:</strong> 117 days (<span class="discord-code">4 months ago</span>)</div>
-            <div><strong>Server Members:</strong> 1106</div>
-            <div style="margin-top:4px;"><span class="discord-pill">@RYZEN</span> (<span class="discord-code">.nu.ke</span>)</div>
-            <div style="margin-top:10px; font-size:12px; color:#8e9099;">.nu.ke • <span class="discord-code">December 4, 2026 at 4:16 PM</span></div>
+            <div><strong>ID:</strong> <span class="discord-code">${esc(member.id)}</span></div>
+            <div><strong>Account Age:</strong> ${member.accountAgeDays} days (<span class="discord-code">${esc(member.accountAgeLabel)}</span>)</div>
+            <div><strong>Server Members:</strong> ${member.memberCount.toLocaleString()}</div>
+            <div style="margin-top:4px;"><span class="discord-pill">@${esc(member.name)}</span> (<span class="discord-code">${esc(member.username)}</span>)</div>
+            <div style="margin-top:10px; font-size:12px; color:#8e9099;">${esc(member.username)} · <span class="discord-code">${esc(member.timestamp)}</span></div>
           </div>
         </div>
-        <img src="${esc(state.stats?.bot?.avatarUrl || 'https://cdn.discordapp.com/embed/avatars/0.png')}" alt="Avatar" />
+        <div class="discord-sample-avatar tone-${member.avatarTone}" role="img" aria-label="Sample avatar for ${esc(member.name)}">${esc(member.initials)}</div>
       </div>
-    `,
+      `;
+    },
   },
   exit: {
     title: 'Components V2 Member Left Card',
-    desc: 'Configured via /exit setup channel or Web Dashboard. Captures the user’s roles as clean non-pinging chips, updated member count, and leave timestamp.',
-    render: () => `
+    desc: 'Configured via /exit setup channel or Web Dashboard. Shows randomized sample roles, member count, identity, and leave time.',
+    render: () => {
+      const member = DEMO_MEMBERS.exit;
+      return `
       <div class="discord-v2-card">
         <div>
-          <div style="font-size:17px; font-weight:700; margin-bottom:12px;">Member Left</div>
+          <div class="discord-sample-heading">
+            <strong>Member Left</strong>
+            <span class="discord-demo-tag">SAMPLE</span>
+          </div>
           <div style="font-size:13.5px; line-height:1.75; color:#d2d4dc;">
-            <div><strong>ID:</strong> <span class="discord-code">1495840583091093596</span></div>
-            <div><strong>Roles:</strong> <span class="discord-pill">@asia</span> <span class="discord-pill">@wall.exe</span> <span class="discord-pill">@members</span></div>
-            <div><strong>Server Members:</strong> 1107</div>
-            <div style="margin-top:4px;"><span class="discord-pill">@DRAGON</span> (<span class="discord-code">apc__636</span>)</div>
-            <div style="margin-top:10px; font-size:12px; color:#8e9099;">apc__636 • <span class="discord-code">December 4, 2026 at 4:23 PM</span></div>
+            <div><strong>ID:</strong> <span class="discord-code">${esc(member.id)}</span></div>
+            <div><strong>Roles:</strong> ${member.roles.map((role) => `<span class="discord-pill">@${esc(role)}</span>`).join(' ')}</div>
+            <div><strong>Server Members:</strong> ${member.memberCount.toLocaleString()}</div>
+            <div style="margin-top:4px;"><span class="discord-pill">@${esc(member.name)}</span> (<span class="discord-code">${esc(member.username)}</span>)</div>
+            <div style="margin-top:10px; font-size:12px; color:#8e9099;">${esc(member.username)} · <span class="discord-code">${esc(member.timestamp)}</span></div>
           </div>
         </div>
-        <img src="${esc(state.stats?.bot?.avatarUrl || 'https://cdn.discordapp.com/embed/avatars/1.png')}" alt="Avatar" />
+        <div class="discord-sample-avatar tone-${member.avatarTone}" role="img" aria-label="Sample avatar for ${esc(member.name)}">${esc(member.initials)}</div>
       </div>
-    `,
+      `;
+    },
   },
   trap: {
     title: 'Scam Honeypot Trap (/set trap)',
     desc: 'Any user or hacked account posting links, text, GIFs, images, or videos in the trap channel gets auto-deleted + 1-Day Timeout + Dual Owner/User DM with a Human-Check Revive Me button.',
     render: () => `
       <div style="border-left: 3px solid #ff453a; padding-left: 14px;">
-        <div style="font-size:15px; font-weight:700; color:#fff; margin-bottom:8px;">⚠️ RESTRICTED SECURITY TRAP — DO NOT MESSAGE HERE</div>
+        <div style="font-size:15px; font-weight:700; color:#fff; margin-bottom:8px;">${animatedEmoji('⚠️')} RESTRICTED SECURITY TRAP — DO NOT MESSAGE HERE</div>
         <p style="font-size:13px; color:#c8cad3; line-height:1.55; margin-bottom:12px;">
           Do <strong>NOT</strong> send any messages, links, images, GIFs, or media here.<br>
           <strong>Automated Penalty:</strong> Instant <strong>1-Day Timeout</strong> + Server Owner alert.
@@ -289,7 +476,7 @@ const SIM_DATA = {
           Sent by mistake? Click <strong>Revive Me</strong> below (or in your DM) and solve the quick human verification check.
         </div>
         <button class="btn-pill" style="background:#248046; color:#fff; padding:8px 16px; border-radius:8px; font-size:13px;" onclick="showToast('Human Check Modal opens for trapped users!')">
-          ✅ Revive Me
+          ${animatedEmoji('✅')} Revive Me
         </button>
       </div>
     `,
@@ -299,12 +486,13 @@ const SIM_DATA = {
     desc: 'Server Owner can add any bot freely. Administrators must whitelist Bot IDs first (sending a clean Markdown Card DM to the Owner). Unapproved invites kick the bot immediately & kick the Admin on Strike 3!',
     render: () => `
       <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px; line-height:1.6; color:#d7d9e0;">
-        <div>╭─── 🛡️ <strong>Peace✘ Anti-Bot — Whitelist Notice</strong></div>
-        <div>│ 🤖 <strong>Bot Pre-Approved for Addition</strong></div>
-        <div>│ 📌 <strong>Server:</strong> TNC OFFICIAL</div>
-        <div>│ 👤 <strong>Whitelisted By:</strong> ACE XD (1202689641757806602)</div>
-        <div>│ 🤖 <strong>Bot Approved:</strong> Music Pro (1202689641757806602)</div>
-        <div>│ ℹ️ <em>3-Strike Policy Active: 2 warnings, 3rd = Admin Kick</em></div>
+        <div><span class="discord-demo-tag">SAMPLE EVENT</span></div>
+        <div>╭─── ${animatedEmoji('🛡️')} <strong>Peace✘ Anti-Bot — Whitelist Notice</strong></div>
+        <div>│ ${animatedEmoji('🤖')} <strong>Bot Pre-Approved for Addition</strong></div>
+        <div>│ ${animatedEmoji('📌')} <strong>Server:</strong> ${esc(DEMO_ANTIBOT_EVENT.serverName)}</div>
+        <div>│ ${animatedEmoji('👤')} <strong>Whitelisted By:</strong> ${esc(DEMO_ANTIBOT_EVENT.ownerName)} (${esc(DEMO_ANTIBOT_EVENT.ownerId)})</div>
+        <div>│ ${animatedEmoji('🤖')} <strong>Bot Approved:</strong> ${esc(DEMO_ANTIBOT_EVENT.botName)} (${esc(DEMO_ANTIBOT_EVENT.botId)})</div>
+        <div>│ ${animatedEmoji('ℹ️')} <em>3-Strike Policy Active: 2 warnings, 3rd = Admin Kick</em></div>
         <div>╰──────────────────────────────────────────</div>
       </div>
     `,
@@ -358,8 +546,14 @@ async function loadStats() {
     document.getElementById('statCommands').textContent = String(b.commandCount || 99);
     document.getElementById('statPing').textContent = String(b.ping ?? '--');
 
-    if (b.supportUrl) document.getElementById('navSupportLink').href = b.supportUrl;
-    if (b.inviteUrl) document.getElementById('simInviteBtn').href = b.inviteUrl;
+    if (b.supportUrl) {
+      document.getElementById('navSupportLink').href = b.supportUrl;
+      document.getElementById('footerSupportLink').href = b.supportUrl;
+    }
+    if (b.inviteUrl) {
+      document.getElementById('simInviteBtn').href = b.inviteUrl;
+      document.getElementById('footerInviteLink').href = b.inviteUrl;
+    }
 
     if (!data.auth?.oauthConfigured) {
       document.getElementById('simOpenDashBtn').onclick = (e) => {
@@ -408,10 +602,27 @@ async function loadMeAndGuilds() {
   }
 }
 
+async function refreshServers(button) {
+  if (button.disabled) return;
+
+  button.disabled = true;
+  button.classList.add('is-loading');
+  button.setAttribute('aria-busy', 'true');
+  try {
+    if (await loadMeAndGuilds()) showToast('Server list refreshed');
+    else showToast('Could not refresh servers. Please sign in again.', true);
+  } finally {
+    button.disabled = false;
+    button.classList.remove('is-loading');
+    button.removeAttribute('aria-busy');
+  }
+}
+
 async function logoutUser() {
   await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
   state.me = null;
   state.activeGuildId = null;
+  state.activeTab = 'overview';
   await loadMeAndGuilds();
   navigateTo('/');
   showToast('Logged out cleanly');
@@ -450,8 +661,17 @@ function renderServerPicker() {
     .join('');
 }
 
-async function openGuildDashboard(guildId) {
-  state.activeGuildId = guildId;
+async function openGuildDashboard(guildId, tab = 'overview') {
+  const guild = state.guilds.find((item) => String(item.id) === String(guildId));
+  if (!guild) {
+    showToast('This server is no longer available to manage.', true);
+    return;
+  }
+
+  state.activeGuildId = guild.id;
+  state.activeTab = DASHBOARD_TABS.has(tab) ? tab : 'overview';
+  setActiveDashboardTab(state.activeTab);
+  updateDashboardUrl();
   document.getElementById('serverPickerView').classList.add('hidden');
   document.getElementById('guildPanelView').classList.remove('hidden');
   await refreshActiveGuild();
@@ -459,6 +679,9 @@ async function openGuildDashboard(guildId) {
 
 function backToServers() {
   state.activeGuildId = null;
+  state.overview = null;
+  state.activeTab = 'overview';
+  updateDashboardUrl();
   document.getElementById('guildPanelView').classList.add('hidden');
   document.getElementById('serverPickerView').classList.remove('hidden');
 }
@@ -481,9 +704,9 @@ async function refreshActiveGuild() {
 }
 
 function switchDashTab(tab, btn) {
-  state.activeTab = tab;
-  document.querySelectorAll('.dash-sidebar .side-btn').forEach((b) => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
+  state.activeTab = DASHBOARD_TABS.has(tab) ? tab : 'overview';
+  setActiveDashboardTab(state.activeTab);
+  updateDashboardUrl();
   renderDashTab();
 }
 
@@ -590,7 +813,7 @@ function renderDashTab() {
       <div class="form-grid" style="margin-top:16px;">
         <div class="field-group">
           <label>Bot / Application ID (17-20 digits)</label>
-          <input class="glass-input" id="abBotId" placeholder="e.g. 1202689641757806602" />
+          <input class="glass-input" id="abBotId" placeholder="e.g. 111111111111111111" />
         </div>
         <div class="field-group">
           <label>Reason / Purpose (Optional)</label>
@@ -657,7 +880,7 @@ function renderDashTab() {
         <label>Scam Reason / Tag</label>
         <input class="glass-input" id="sgLabel" placeholder="e.g. MrBeast Fake Crypto Giveaway" />
       </div>
-      <button class="btn-pill btn-amber" onclick="addScamTemplateAction()">🚫 Block Scam Template Globally</button>
+      <button class="btn-pill btn-amber" onclick="addScamTemplateAction()">${animatedEmoji('🚫')} Block Scam Template Globally</button>
 
       <h3 style="margin-top:24px;font-size:15px;">Active Blocked Templates (${blockedImages.length})</h3>
       <div class="item-list">
@@ -695,7 +918,7 @@ function renderDashTab() {
         </div>
         <div class="field-group" style="justify-content:flex-end;">
           <div style="display:flex;gap:10px;">
-            <button class="btn-pill btn-amber" onclick="armTrapAction()">🕸️ Arm Trap &amp; Post Warning</button>
+            <button class="btn-pill btn-amber" onclick="armTrapAction()">${animatedEmoji('🕸️')} Arm Trap &amp; Post Warning</button>
             <button class="btn-pill btn-danger" onclick="disableTrapFromOverview()">Disable Trap</button>
           </div>
         </div>
@@ -712,7 +935,7 @@ function renderDashTab() {
                   <span class="discord-code">${esc(uid)}</span>
                   <div style="font-size:12px;color:var(--text-muted);">${esc(rec.summary || 'Triggered honeypot')}</div>
                 </div>
-                <button class="btn-pill btn-amber" style="padding:6px 14px;font-size:12px;" onclick="reviveTrappedUser('${esc(uid)}')">✅ Revive User</button>
+                <button class="btn-pill btn-amber" style="padding:6px 14px;font-size:12px;" onclick="reviveTrappedUser('${esc(uid)}')">${animatedEmoji('✅')} Revive User</button>
               </div>
             `
               )
@@ -751,8 +974,8 @@ function renderDashTab() {
 
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn-pill btn-amber" onclick="saveWelcomeExitAction()">Save Welcome &amp; Exit</button>
-        <button class="btn-pill btn-dark" onclick="sendTestCard('welcome')">📨 Test Welcome Card</button>
-        <button class="btn-pill btn-dark" onclick="sendTestCard('exit')">📨 Test Exit Card</button>
+        <button class="btn-pill btn-dark" onclick="sendTestCard('welcome')">${animatedEmoji('📨')} Test Welcome Card</button>
+        <button class="btn-pill btn-dark" onclick="sendTestCard('exit')">${animatedEmoji('📨')} Test Exit Card</button>
       </div>
     `;
     return;
@@ -772,7 +995,7 @@ function renderDashTab() {
       </div>
       <button class="btn-pill btn-dark" style="margin-bottom:26px;" onclick="saveLogsAction()">Save Log Channels</button>
 
-      <h3 style="font-size:16px;margin-bottom:12px;">🎨 Send Custom Announcement Card</h3>
+      <h3 style="font-size:16px;margin-bottom:12px;">${animatedEmoji('🎨')} Send Custom Announcement Card</h3>
       <div class="form-grid">
         <div class="field-group"><label>Target Channel</label><select class="glass-select" id="embChannel">${channelOptionsHtml('', 'Select channel...')}</select></div>
         <div class="field-group"><label>Accent Color</label><input class="glass-input" type="color" id="embColor" value="#ff5a1f" style="height:42px;padding:4px;" /></div>
@@ -783,7 +1006,7 @@ function renderDashTab() {
         <div class="field-group"><label>Footer (Optional)</label><input class="glass-input" id="embFooter" placeholder="Peace✘ Official" /></div>
         <div class="field-group"><label>Banner Image URL (Optional)</label><input class="glass-input" id="embImg" placeholder="https://..." /></div>
       </div>
-      <button class="btn-pill btn-amber" onclick="sendCustomEmbedAction()">🚀 Send Card to Discord</button>
+      <button class="btn-pill btn-amber" onclick="sendCustomEmbedAction()">${animatedEmoji('🚀')} Send Card to Discord</button>
     `;
   }
 }
@@ -1016,6 +1239,9 @@ async function sendCustomEmbedAction() {
 /* ── Boot ───────────────────────────────────────────────────────────────── */
 (async function init() {
   renderShowcaseCards();
+  bindHeroInteractions();
+  bindScrollReveals();
+  document.getElementById('copyrightYear').textContent = String(new Date().getFullYear());
   await loadStats();
   const loggedIn = await loadMeAndGuilds();
 
@@ -1027,7 +1253,18 @@ async function sendCustomEmbedAction() {
   }
 
   if (location.pathname.startsWith('/dashboard') && loggedIn) {
-    navigateTo('/dashboard');
+    document.getElementById('landingView').classList.add('hidden');
+    document.getElementById('dashboardView').classList.remove('hidden');
+    updateNavHighlight('/dashboard');
+
+    const requestedGuildId = params.get('guildId');
+    const requestedGuild = state.guilds.find((guild) => String(guild.id) === requestedGuildId);
+    if (requestedGuild) {
+      await openGuildDashboard(requestedGuild.id, params.get('tab'));
+    } else {
+      updateDashboardUrl(null);
+      if (requestedGuildId) showToast('Your saved server is unavailable. Select a server to continue.', true);
+    }
   } else {
     updateNavHighlight('/');
   }
