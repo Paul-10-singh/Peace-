@@ -82,7 +82,16 @@ applyCommandGroups(client.commands);
 // Security platform (2026): ten layers wired into client.security.
 const { bootstrap: bootstrapSecurity, shutdown } = require('./security/bootstrap');
 bootstrapSecurity(client);
-process.once('SIGINT', () => { try { shutdown(); } catch {} process.exit(0); });
+
+// Web Dashboard (3D Obsidian + Amber UI synced in real time with bot state)
+const { startDashboardServer } = require('./web/server');
+const dashboardServer = startDashboardServer(client);
+
+process.once('SIGINT', () => {
+  try { shutdown(); } catch {}
+  try { dashboardServer?.close?.(); } catch {}
+  process.exit(0);
+});
 
 // NOTE: Command registration does NOT happen here. Startup only connects to
 // the gateway. Registration lives in exactly ONE place: scripts/deploy.js

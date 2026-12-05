@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peace✘ ᴾᴿᴼ — Discord Security & Control Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-canvas">
+    <div class="glow-orb primary"></div>
+    <div class="glow-orb secondary"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Main 3D Backlit Frame -->
+    <div class="hero-stage-frame" id="mainStage">
+      <!-- Dynamic Island Glass Navbar -->
+      <nav class="glass-nav">
+        <a class="brand-pill" onclick="navigateTo('/')">
+          <div class="brand-badge" id="navBotAvatar">P</div>
+          <span id="navBotName">Peace✘ ᴾᴿᴼ</span>
+        </a>
+
+        <div class="nav-links" id="navLinks">
+          <button class="nav-link active" data-view="landing" onclick="navigateTo('/')">Overview</button>
+          <button class="nav-link" onclick="scrollToSimulator()">3D Previews</button>
+          <button class="nav-link" data-view="dashboard" onclick="openDashboardOrLogin()">Dashboard</button>
+          <a class="nav-link" id="navSupportLink" href="#" target="_blank" rel="noopener">Support</a>
+        </div>
+
+        <div id="navAuthSlot">
+          <a class="btn-pill btn-white" href="/auth/login">Login with Discord</a>
+        </div>
+      </nav>
+
+      <!-- ═════════════════════ LANDING VIEW ═════════════════════ -->
+      <section id="landingView">
+        <div class="ios-segment-wrap">
+          <div class="ios-segment" id="heroModeSegment">
+            <button class="active" data-mode="security" onclick="switchShowcaseMode('security')">Security</button>
+            <button data-mode="automation" onclick="switchShowcaseMode('automation')">Automation</button>
+          </div>
+        </div>
+
+        <div class="hero-header">
+          <h1 class="hero-title" id="heroTitle">Zero-Trust Discord Defense, Smooth as Glass.</h1>
+          <p class="hero-sub">
+            Configure every protection on Discord or on the Web — real-time single-brain sync just like Carl-bot &amp; Sapphire, powered by Peace✘.
+          </p>
+          <div class="hero-telemetry">
+            <span class="telemetry-chip"><span class="pulse-dot"></span> <span id="statStatus">Online</span></span>
+            <span class="telemetry-chip"><strong id="statGuilds">0</strong> Servers</span>
+            <span class="telemetry-chip"><strong id="statUsers">0</strong> Members</span>
+            <span class="telemetry-chip"><strong id="statCommands">99</strong> Commands</span>
+            <span class="telemetry-chip"><strong id="statPing">--</strong> ms Ping</span>
+          </div>
+        </div>
+
+        <!-- 3-Column 3D Specular Showcase Cards (Matching Reference) -->
+        <div class="cards-3d-grid" id="showcaseGrid"></div>
+
+        <!-- Live Interactive 3D Simulator -->
+        <div class="simulator-section" id="simulatorSection">
+          <div class="section-head">
+            <div>
+              <h2>Interactive Live Module Simulator</h2>
+              <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+                Tap any Peace✘ module below to inspect how it renders inside Discord in real time.
+              </p>
+            </div>
+            <div class="ios-segment" id="simTabBar">
+              <button class="active" onclick="selectSimTab('welcome', this)">Welcome Card</button>
+              <button onclick="selectSimTab('exit', this)">Exit Card</button>
+              <button onclick="selectSimTab('trap', this)">Honeypot Trap</button>
+              <button onclick="selectSimTab('antibot', this)">Anti-Bot 3-Strike</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="discord-card-mock" id="simDiscordOutput"></div>
+            <div class="card-3d" style="padding: 22px;">
+              <div>
+                <div class="card-kicker" style="text-align: left;">DUAL-SYNC ENGINE</div>
+                <h3 id="simTitle" style="font-size: 20px; margin-bottom: 10px;">Components V2 Member Joined</h3>
+                <p id="simDesc" style="font-size: 13.5px; line-height: 1.6; color: var(--text-muted); margin-bottom: 18px;">
+                  Configured via <code>/welcome setup channel</code> or directly from the Web Dashboard. Zero auto-detect spam — posts only in your chosen channel.
+                </p>
+              </div>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <a class="btn-pill btn-amber" href="/auth/login" id="simOpenDashBtn">Open Live Dashboard</a>
+                <a class="btn-pill btn-dark" id="simInviteBtn" href="#" target="_blank" rel="noopener">Invite Peace✘</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════ DASHBOARD VIEW ═════════════════════ -->
+      <section id="dashboardView" class="hidden">
+        <!-- Server Picker State -->
+        <div id="serverPickerView">
+          <div class="section-head">
+            <div>
+              <h2>Select a Server to Manage</h2>
+              <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+                Showing servers where you hold <strong>Server Owner</strong> or <strong>Administrator</strong> permissions.
+              </p>
+            </div>
+            <button class="btn-pill btn-dark" onclick="loadMeAndGuilds()">↻ Refresh Servers</button>
+          </div>
+          <div class="server-grid" id="serverGrid"></div>
+        </div>
+
+        <!-- Active Guild Control Panel -->
+        <div id="guildPanelView" class="hidden">
+          <div class="dash-layout">
+            <aside class="dash-sidebar">
+              <div class="guild-header-mini">
+                <div class="guild-avatar" id="activeGuildIcon">S</div>
+                <div style="min-width: 0;">
+                  <div id="activeGuildName" style="font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Server</div>
+                  <div id="activeGuildMeta" style="font-size: 11.5px; color: var(--text-muted);">0 members</div>
+                </div>
+              </div>
+
+              <button class="side-btn active" onclick="switchDashTab('overview', this)">📊 Overview</button>
+              <button class="side-btn" onclick="switchDashTab('security', this)">🛡️ Security &amp; Shields</button>
+              <button class="side-btn" onclick="switchDashTab('antibot', this)">🤖 Anti-Bot &amp; Whitelist</button>
+              <button class="side-btn" onclick="switchDashTab('scamguard', this)">🚫 Scam Image Guard</button>
+              <button class="side-btn" onclick="switchDashTab('trap', this)">🕸️ Honeypot Trap</button>
+              <button class="side-btn" onclick="switchDashTab('welcome', this)">👋 Welcome &amp; Exit Cards</button>
+              <button class="side-btn" onclick="switchDashTab('embed', this)">🎨 Logs &amp; Card Builder</button>
+
+              <div style="border-top: 1px solid rgba(255,255,255,0.07); margin: 8px 0;"></div>
+              <button class="side-btn" onclick="backToServers()">← Switch Server</button>
+            </aside>
+
+            <main class="dash-panel" id="dashTabContent"></main>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast-pill" id="toastPill">Saved</div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
