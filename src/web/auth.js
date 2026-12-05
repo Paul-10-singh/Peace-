@@ -228,7 +228,6 @@ async function handleLogin(req, res, client) {
     response_type: 'code',
     scope: 'identify guilds',
     state,
-    prompt: 'none',
   });
 
   res.writeHead(302, {
