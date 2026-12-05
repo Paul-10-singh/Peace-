@@ -37,13 +37,41 @@ function sendStatic(res, filePath) {
   }
 
   const ext = path.extname(resolved).toLowerCase();
+  const buf = fs.readFileSync(resolved);
   res.writeHead(200, {
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300',
+    'Content-Length': buf.length,
+    'Cache-Control': 'no-cache',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
   });
-  fs.createReadStream(resolved).pipe(res);
+  res.end(buf);
+}
+
+function sendIndexHtml(res) {
+  let html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  const cssPath = path.join(PUBLIC_DIR, 'styles.css');
+  const jsPath = path.join(PUBLIC_DIR, 'app.js');
+
+  if (fs.existsSync(cssPath)) {
+    const css = fs.readFileSync(cssPath, 'utf8');
+    html = html.replace('<link rel="stylesheet" href="/styles.css" />', () => `<style>\n${css}\n</style>`);
+  }
+  if (fs.existsSync(jsPath)) {
+    const js = fs.readFileSync(jsPath, 'utf8');
+    const swCleanup = 'if(window.navigator&&navigator.serviceWorker){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(reg){reg.unregister();});}).catch(function(){});}';
+    html = html.replace('<script src="/app.js"></script>', () => `<script>${swCleanup}</script>\n<script>\n${js}\n</script>`);
+  }
+
+  const buf = Buffer.from(html, 'utf8');
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': buf.length,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+  });
+  res.end(buf);
 }
 
 function createDashboardServer(client) {
@@ -76,7 +104,7 @@ function createDashboardServer(client) {
 
       // Static Assets & SPA Routes
       if (pathname === '/' || pathname === '/dashboard' || pathname === '/index.html') {
-        return sendStatic(res, path.join(PUBLIC_DIR, 'index.html'));
+        return sendIndexHtml(res);
       }
 
       const relPath = pathname.replace(/^\/+/, '');
@@ -86,7 +114,7 @@ function createDashboardServer(client) {
       }
 
       // SPA Fallback
-      return sendStatic(res, path.join(PUBLIC_DIR, 'index.html'));
+      return sendIndexHtml(res);
     } catch (err) {
       if (!res.headersSent) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
