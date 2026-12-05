@@ -124,7 +124,7 @@ function createDashboardServer(client) {
   });
 }
 
-function startDashboardServer(client, { port = Number(process.env.DASHBOARD_PORT || process.env.PORT || 3000), host = process.env.DASHBOARD_HOST || undefined } = {}) {
+function startDashboardServer(client, { port = Number(process.env.DASHBOARD_PORT || process.env.PORT || 2903), host = process.env.DASHBOARD_HOST || undefined } = {}) {
   if (process.env.DASHBOARD_ENABLED === '0') return null;
 
   const server = createDashboardServer(client);

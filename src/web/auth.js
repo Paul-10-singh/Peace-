@@ -122,7 +122,7 @@ function getBaseOrigin(req) {
     return process.env.DASHBOARD_URL.replace(/\/+$/, '');
   }
   const proto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim() || (req?.socket?.encrypted ? 'https' : 'http');
-  const host = req?.headers?.['x-forwarded-host'] || req?.headers?.host || `localhost:${process.env.DASHBOARD_PORT || process.env.PORT || 3000}`;
+  const host = req?.headers?.['x-forwarded-host'] || req?.headers?.host || `localhost:${process.env.DASHBOARD_PORT || process.env.PORT || 2903}`;
   return `${proto}://${host}`;
 }
 
