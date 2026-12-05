@@ -324,10 +324,19 @@ function selectSimTab(key, btn) {
 async function apiFetch(url, opts = {}) {
   const res = await fetch(url, {
     credentials: 'same-origin',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
     ...opts,
   });
-  const data = await res.json().catch(() => ({}));
+  const text = await res.text();
+  let data = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(`Invalid JSON from ${url} (HTTP ${res.status})`);
+    }
+  }
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status})`);
   }

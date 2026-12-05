@@ -124,15 +124,17 @@ function createDashboardServer(client) {
   });
 }
 
-function startDashboardServer(client, { port = Number(process.env.DASHBOARD_PORT || process.env.PORT || 3000), host = '0.0.0.0' } = {}) {
+function startDashboardServer(client, { port = Number(process.env.DASHBOARD_PORT || process.env.PORT || 3000), host = process.env.DASHBOARD_HOST || undefined } = {}) {
   if (process.env.DASHBOARD_ENABLED === '0') return null;
 
   const server = createDashboardServer(client);
-  server.listen(port, host, () => {
+  const onListen = () => {
     const addr = server.address();
     const boundPort = typeof addr === 'object' && addr ? addr.port : port;
     console.log(`${ANSI.green}[PeaceX] [Web] ✓ 3D Dashboard listening on http://localhost:${boundPort}${ANSI.reset}`);
-  });
+  };
+  if (host) server.listen(port, host, onListen);
+  else server.listen(port, onListen);
   server.on('error', (err) => {
     console.error(`[PeaceX] [Web] Dashboard server error (${err.code}): ${err.message}`);
   });
