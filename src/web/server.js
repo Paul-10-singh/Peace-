@@ -104,6 +104,9 @@ function createDashboardServer(client) {
       }
 
       // Static Assets & SPA Routes
+      if (pathname === '/docs' || pathname === '/docs/' || pathname.startsWith('/docs/')) {
+        return sendStatic(res, path.join(PUBLIC_DIR, 'docs.html'));
+      }
       if (pathname === '/' || pathname === '/dashboard' || pathname === '/index.html') {
         return sendIndexHtml(res);
       }

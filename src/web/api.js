@@ -9,6 +9,8 @@
  * sync between Discord and the Web Dashboard.
  */
 
+const fs = require('fs');
+const path = require('path');
 const { ChannelType, EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { get, set } = require('../utils/settings');
 const { isBotOwner } = require('../utils/owners');
@@ -206,6 +208,51 @@ async function handleApiRequest(req, res, client, urlObj) {
         redirectUri: oauth.redirectUri,
       },
     });
+  }
+
+  // 1b) Public Commands Reference Catalog (for /docs)
+  if (pathname === '/api/commands' && method === 'GET') {
+    const categories = {};
+    const addCmd = (cat, cmdObj) => {
+      const key = cat || 'general';
+      if (!categories[key]) categories[key] = [];
+      const j = typeof cmdObj?.data?.toJSON === 'function' ? cmdObj.data.toJSON() : cmdObj;
+      if (!j?.name) return;
+      categories[key].push({
+        name: j.name,
+        description: j.description || '',
+        subcommands: (j.options || [])
+          .filter((o) => o.type === 1)
+          .map((o) => ({ name: o.name, description: o.description || '' })),
+      });
+    };
+
+    if (client?.commands && typeof client.commands.values === 'function' && client.commands.size > 0) {
+      for (const cmd of client.commands.values()) {
+        addCmd(cmd.__folder || 'utility', cmd);
+      }
+    } else {
+      const cmdsDir = path.join(__dirname, '..', 'commands');
+      if (fs.existsSync(cmdsDir)) {
+        for (const dir of fs.readdirSync(cmdsDir, { withFileTypes: true })) {
+          if (!dir.isDirectory()) continue;
+          const folder = path.join(cmdsDir, dir.name);
+          for (const file of fs.readdirSync(folder)) {
+            if (!file.endsWith('.js')) continue;
+            try {
+              const mod = require(path.join(folder, file));
+              if (mod?.data?.name) addCmd(dir.name, mod);
+            } catch {}
+          }
+        }
+      }
+    }
+
+    for (const key of Object.keys(categories)) {
+      categories[key].sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    return json(res, 200, { categories });
   }
 
   // 2) Current Authenticated User + Manageable Guilds

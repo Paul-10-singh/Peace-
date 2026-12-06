@@ -157,6 +157,17 @@ describe('Peace✘ 3D Web Dashboard & Discord Live Sync API', () => {
     expect(stats.bot.guildCount).toBe(1);
     expect(stats.bot.userCount).toBe(1120);
     expect(stats.bot.commandCount).toBe(99);
+
+    const docsRes = await fetch(`${baseUrl}/docs`);
+    expect(docsRes.status).toBe(200);
+    const docsHtml = await docsRes.text();
+    expect(docsHtml).toContain('Peace✘ Docs');
+
+    const cmdsRes = await fetch(`${baseUrl}/api/commands`);
+    expect(cmdsRes.status).toBe(200);
+    const cmdsData = await cmdsRes.json();
+    expect(cmdsData.categories).toBeDefined();
+    expect(Object.keys(cmdsData.categories).length).toBeGreaterThan(0);
   });
 
   it('serves the dashboard shell for selected-server refresh URLs', async () => {

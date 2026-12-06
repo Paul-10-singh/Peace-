@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peace✘ Docs — Official Documentation &amp; Command Guide</title>
+  <style>
+    :root {
+      --bg-deep: #050507;
+      --bg-panel: #0c0c10;
+      --bg-card: rgba(18, 18, 24, 0.84);
+      --border: rgba(255, 255, 255, 0.085);
+      --amber: #ff5a1f;
+      --amber-bright: #ff793b;
+      --amber-soft: rgba(255, 90, 31, 0.14);
+      --text: #f4f5f7;
+      --muted: #9396a2;
+      --dim: #60636e;
+      --green: #32d74b;
+      --blue: #5e9eff;
+      --red: #ff453a;
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%;
+      background: var(--bg-deep);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "Inter", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+
+    /* Ambient Warm Amber Backlight */
+    .docs-glow {
+      position: fixed;
+      top: -180px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 900px;
+      height: 420px;
+      background: radial-gradient(circle, rgba(255, 90, 31, 0.22), transparent 68%);
+      filter: blur(90px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Top Sticky Glass Bar (Talksy / Mintlify Style) */
+    .docs-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 64px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: rgba(8, 8, 11, 0.82);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+
+    .logo-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--amber-bright), var(--amber));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      box-shadow: 0 4px 16px rgba(255, 90, 31, 0.4);
+      overflow: hidden;
+    }
+    .logo-badge img { width: 100%; height: 100%; object-fit: cover; }
+
+    .docs-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--amber-soft);
+      color: var(--amber-bright);
+      border: 1px solid rgba(255, 90, 31, 0.3);
+    }
+
+    .search-trigger {
+      flex: 1;
+      max-width: 380px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.25s var(--spring);
+    }
+    .search-trigger:hover {
+      border-color: rgba(255, 90, 31, 0.45);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+    }
+    .kbd {
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .top-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      transition: all 0.25s var(--spring);
+    }
+    .top-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
+    .top-btn.primary {
+      background: linear-gradient(135deg, var(--amber-bright), var(--amber));
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 4px 18px rgba(255, 90, 31, 0.35);
+    }
+    .top-btn.primary:hover { transform: translateY(-1px); }
+
+    /* 3-Column Docs Shell */
+    .docs-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1380px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr) 230px;
+      gap: 32px;
+      padding: 28px 24px 80px;
+    }
+
+    /* Left Sidebar */
+    .docs-sidebar {
+      position: sticky;
+      top: 88px;
+      max-height: calc(100vh - 110px);
+      overflow-y: auto;
+      padding-right: 8px;
+    }
+    .docs-sidebar::-webkit-scrollbar { width: 4px; }
+    .docs-sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+
+    .nav-group { margin-bottom: 22px; }
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--dim);
+      padding: 0 12px 8px;
+    }
+
+    .doc-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 8px 12px;
+      margin-bottom: 2px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s var(--spring);
+    }
+    .doc-nav-item:hover {
+      background: rgba(255, 255, 255, 0.045);
+      color: #fff;
+    }
+    .doc-nav-item.active {
+      background: var(--amber-soft);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: inset 2px 0 0 var(--amber);
+    }
+
+    /* Center Article */
+    .docs-article {
+      min-width: 0;
+      animation: fadeUp 0.28s var(--spring);
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .breadcrumb {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--amber-bright);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .docs-article h1 {
+      font-size: clamp(1.85rem, 3vw, 2.45rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 12px;
+      line-height: 1.15;
+    }
+
+    .lead {
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--muted);
+      margin-bottom: 28px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .docs-article h2 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 30px 0 12px;
+      color: #fff;
+    }
+
+    .docs-article h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 22px 0 8px;
+      color: #ebedf2;
+    }
+
+    .docs-article p, .docs-article li {
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: #c5c8d3;
+      margin-bottom: 12px;
+    }
+
+    .docs-article ul, .docs-article ol {
+      padding-left: 20px;
+      margin-bottom: 16px;
+    }
+
+    /* Callouts (Talksy / GitBook style) */
+    .callout {
+      display: flex;
+      gap: 12px;
+      padding: 15px 18px;
+      border-radius: 14px;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .callout.tip { border-color: rgba(50, 215, 75, 0.28); background: rgba(50, 215, 75, 0.06); }
+    .callout.warn { border-color: rgba(255, 90, 31, 0.35); background: rgba(255, 90, 31, 0.08); }
+    .callout.info { border-color: rgba(94, 158, 255, 0.3); background: rgba(94, 158, 255, 0.06); }
+    .callout-icon { font-size: 18px; line-height: 1.4; flex-shrink: 0; }
+    .callout-body { font-size: 13.8px; line-height: 1.6; color: #d9dce5; }
+    .callout-body strong { color: #fff; }
+
+    /* Code / Command Copy Block */
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      margin: 12px 0 18px;
+      border-radius: 12px;
+      background: #0d0e13;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13.5px;
+      color: #f3f4f8;
+    }
+    .copy-btn {
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .copy-btn:hover { color: #fff; border-color: var(--amber); }
+
+    code.inline {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.8px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffd0b8;
+    }
+
+    /* Feature Cards Grid */
+    .doc-cards {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin: 18px 0 24px;
+    }
+    .doc-card {
+      padding: 18px;
+      border-radius: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.25s var(--spring), border-color 0.25s ease;
+    }
+    .doc-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 90, 31, 0.45);
+    }
+    .doc-card h4 { font-size: 15px; margin-bottom: 6px; color: #fff; }
+    .doc-card p { font-size: 13px; color: var(--muted); margin: 0; line-height: 1.5; }
+
+    /* Command Reference Table */
+    .cmd-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 26px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .cmd-table th, .cmd-table td {
+      padding: 12px 15px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 13.5px;
+    }
+    .cmd-table th {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .cmd-table tr:last-child td { border-bottom: none; }
+
+    /* Prev / Next Pagination */
+    .doc-pager {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 42px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+    .pager-btn {
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      color: #fff;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.25s ease, transform 0.25s var(--spring);
+    }
+    .pager-btn:hover { border-color: rgba(255, 90, 31, 0.45); transform: translateY(-2px); }
+    .pager-btn.next { text-align: right; }
+    .pager-btn span { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+    .pager-btn strong { font-size: 14px; }
+
+    /* Right Table of Contents */
+    .docs-toc {
+      position: sticky;
+      top: 88px;
+      max-height: calc(100vh - 110px);
+      font-size: 12.5px;
+    }
+    .toc-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--dim);
+      margin-bottom: 10px;
+    }
+    .toc-link {
+      display: block;
+      padding: 5px 0 5px 12px;
+      color: var(--muted);
+      text-decoration: none;
+      border-left: 1px solid var(--border);
+      transition: color 0.2s ease, border-color 0.2s ease;
+    }
+    .toc-link:hover, .toc-link.active {
+      color: var(--amber-bright);
+      border-left-color: var(--amber);
+    }
+
+    /* Search Modal */
+    .search-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 10vh;
+    }
+    .search-modal.open { display: flex; }
+    .search-box {
+      width: 92%;
+      max-width: 580px;
+      background: #101116;
+      border: 1px solid rgba(255, 90, 31, 0.35);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85);
+    }
+    .search-input-wrap {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .search-input-wrap input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-size: 15px;
+    }
+    .search-results {
+      max-height: 360px;
+      overflow-y: auto;
+      padding: 10px;
+    }
+    .search-hit {
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .search-hit:hover { background: rgba(255, 90, 31, 0.14); }
+
+    @media (max-width: 1080px) {
+      .docs-shell { grid-template-columns: 240px minmax(0, 1fr); }
+      .docs-toc { display: none; }
+    }
+    @media (max-width: 780px) {
+      .docs-shell { grid-template-columns: 1fr; }
+      .docs-sidebar { position: static; max-height: none; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+      .doc-cards { grid-template-columns: 1fr; }
+      .search-trigger { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="docs-glow"></div>
+
+  <header class="docs-topbar">
+    <div class="topbar-left">
+      <a class="logo-link" href="/">
+        <div class="logo-badge" id="docsLogo">P</div>
+        <span>Peace✘ ᴾᴿᴼ</span>
+      </a>
+      <span class="docs-tag">Docs</span>
+    </div>
+
+    <button class="search-trigger" onclick="openSearch()">
+      <span>🔍 Search guides &amp; commands...</span>
+      <span class="kbd">Ctrl K</span>
+    </button>
+
+    <div class="topbar-actions">
+      <a class="top-btn" href="/">Home</a>
+      <a class="top-btn primary" href="/dashboard">Dashboard</a>
+    </div>
+  </header>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docsSidebar"></aside>
+    <main class="docs-article" id="docsArticle"></main>
+    <aside class="docs-toc" id="docsToc"></aside>
+  </div>
+
+  <!-- Search Modal -->
+  <div class="search-modal" id="searchModal" onclick="if(event.target===this) closeSearch()">
+    <div class="search-box">
+      <div class="search-input-wrap">
+        <input type="text" id="searchInput" placeholder="Search documentation, /scamdetect, /set trap, /antibot..." oninput="renderSearchHits(this.value)" />
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <script>
+    const DOC_PAGES = [
+      {
+        id: 'intro',
+        group: 'Getting Started',
+        icon: '✨',
+        title: 'Introduction to Peace✘',
+        lead: 'Peace✘ is a Zero-Trust Discord Security, Anti-Nuke, Scam Defense, and Server Automation bot powered by real-time Web Dashboard & Slash Command Dual-Sync.',
+        html: `
+          <h2 id="why-peacex">Why Peace✘?</h2>
+          <p>Modern Discord servers face token-logged admin accounts, rotating scam images, rogue nuke bots, and raid floods. Peace✘ defends your community before damage happens — without needing complex setup.</p>
+          <div class="doc-cards">
+            <div class="doc-card" onclick="openPage('antibot')">
+              <h4>🤖 Anti-Bot 3-Strike Guard</h4>
+              <p>Server Owners add freely. Admins must whitelist Bot IDs first — 3rd unapproved bot invite kicks the Admin.</p>
+            </div>
+            <div class="doc-card" onclick="openPage('scamdetect')">
+              <h4>🚫 Global Scam Image Guard</h4>
+              <p>Pure JS perceptual dHash + SHA-256 catches re-uploaded or resized scam images across all servers.</p>
+            </div>
+            <div class="doc-card" onclick="openPage('trap')">
+              <h4>🕸️ Honeypot Trap (/set trap)</h4>
+              <p>Instant 1-Day Timeout for any spam/scam posted in your trap channel, with an Anti-Bot Revive Me escape flow.</p>
+            </div>
+            <div class="doc-card" onclick="openPage('welcome')">
+              <h4>👋 Components V2 Cards</h4>
+              <p>Sleek dark Member Joined &amp; Member Left cards with role chips, account age, and zero auto-detect spam.</p>
+            </div>
+          </div>
+          <div class="callout tip">
+            <div class="callout-icon">💡</div>
+            <div class="callout-body"><strong>Single-Brain Dual Sync:</strong> Every change made via Discord slash commands or the <a href="/dashboard" style="color:#ff793b;">3D Web Dashboard</a> updates the exact same live engine instantly.</div>
+          </div>
+        `,
+      },
+      {
+        id: 'quickstart',
+        group: 'Getting Started',
+        icon: '🚀',
+        title: 'Quick Setup Guide',
+        lead: 'Arm your Discord server in under 2 minutes with Peace✘ core security and automation modules.',
+        html: `
+          <h2 id="step-1">1. Invite &amp; Role Hierarchy</h2>
+          <p>Invite Peace✘ with <strong>Administrator</strong> permission and drag the <strong>Peace✘</strong> role near the top of <em>Server Settings → Roles</em> (above any staff/member roles you want Peace✘ to protect or moderate).</p>
+          <div class="callout warn">
+            <div class="callout-icon">⚠️</div>
+            <div class="callout-body"><strong>Role Position Matters:</strong> Discord prevents bots from timing out or kicking members whose highest role is above the bot's highest role.</div>
+          </div>
+          <h2 id="step-2">2. Arm Master Security</h2>
+          <p>Run the master security command or open the Web Dashboard to enable all core shields:</p>
+          <div class="cmd-box"><span>/safety on</span><button class="copy-btn" onclick="copyCmd('/safety on', this)">Copy</button></div>
+          <h2 id="step-3">3. Configure Welcome, Exit &amp; Trap</h2>
+          <ul>
+            <li>Set Welcome Card channel: <code class="inline">/welcome setup channel:#welcome</code></li>
+            <li>Set Exit Card channel: <code class="inline">/exit setup channel:#exit</code></li>
+            <li>Arm Scam Honeypot channel: <code class="inline">/set trap channel:#trap</code></li>
+          </ul>
+        `,
+      },
+      {
+        id: 'permissions',
+        group: 'Getting Started',
+        icon: '🔐',
+        title: 'Permission Tiers',
+        lead: 'Understand who can access Peace✘ commands across your server.',
+        html: `
+          <h2 id="tier-list">Access Tiers</h2>
+          <table class="cmd-table">
+            <thead><tr><th>Tier</th><th>Who Has Access</th><th>Example Commands</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Global Bot Owner</strong></td><td>Bot creator IDs in <code class="inline">.env</code></td><td><code class="inline">/serverlist</code>, <code class="inline">/backup</code>, <code class="inline">/refresh</code></td></tr>
+              <tr><td><strong>Server Owner</strong></td><td>Discord Guild Owner &amp; <code class="inline">/extraowner</code></td><td><code class="inline">/scamdetect</code>, <code class="inline">/antinuke</code>, <code class="inline">/security</code></td></tr>
+              <tr><td><strong>Administrator Role</strong></td><td>Members with Discord <code class="inline">Administrator</code> permission</td><td><code class="inline">/welcome setup</code>, <code class="inline">/exit setup</code>, <code class="inline">/set trap</code>, <code class="inline">/antibot</code></td></tr>
+              <tr><td><strong>Trusted / Whitelisted</strong></td><td>Members added via <code class="inline">/trusted</code> or <code class="inline">/whitelist</code></td><td><code class="inline">/ban</code>, <code class="inline">/kick</code>, <code class="inline">/timeout</code>, <code class="inline">/p1</code>, <code class="inline">/p2</code></td></tr>
+              <tr><td><strong>Everyone</strong></td><td>All server members</td><td><code class="inline">/help</code>, <code class="inline">/play</code>, <code class="inline">/vcstats</code>, <code class="inline">/afk</code></td></tr>
+            </tbody>
+          </table>
+        `,
+      },
+      {
+        id: 'antibot',
+        group: 'Zero-Trust Security',
+        icon: '🤖',
+        title: 'Anti-Bot 3-Strike Guard',
+        lead: 'Prevent compromised staff accounts or rogue developers from sneaking nuke bots into your server.',
+        html: `
+          <h2 id="how-it-works">How Anti-Bot Works</h2>
+          <ul>
+            <li><strong>Server Owner Exemption:</strong> The Server Owner (and Global Bot Owners) can invite any bot freely with zero restrictions.</li>
+            <li><strong>Administrator Whitelist Rule:</strong> Administrators must whitelist a bot's Application ID <em>before</em> inviting it.</li>
+            <li><strong>Owner DM Notification:</strong> Whenever an Admin whitelists a bot, Peace✘ sends a clean non-embed Markdown Card DM to the Server Owner with Server, Admin, and Bot details.</li>
+          </ul>
+          <h2 id="three-strike">The 3-Strike Rule</h2>
+          <p>If an Administrator adds a bot without whitelisting it first (including bots invited through developer links/other bots):</p>
+          <ol>
+            <li><strong>Unauthorized Bot:</strong> Kicked <strong>immediately</strong> upon joining.</li>
+            <li><strong>Strike 1 &amp; Strike 2:</strong> Offending Admin receives a Warning DM card; Server Owner receives a Threat Alert card.</li>
+            <li><strong>Strike 3:</strong> Offending Administrator is <strong>automatically kicked</strong> from the server to neutralize compromised accounts.</li>
+          </ol>
+          <div class="cmd-box"><span>/antibot panel</span><button class="copy-btn" onclick="copyCmd('/antibot panel', this)">Copy</button></div>
+          <div class="cmd-box"><span>/antibot add bot:1202689641757806602 reason:Music</span><button class="copy-btn" onclick="copyCmd('/antibot add bot:1202689641757806602 reason:Music', this)">Copy</button></div>
+        `,
+      },
+      {
+        id: 'scamdetect',
+        group: 'Zero-Trust Security',
+        icon: '🚫',
+        title: 'Global Scam Image Guard',
+        lead: 'Detect and block rotating crypto, Nitro, and phishing scam images even when scammers re-upload or change URLs.',
+        html: `
+          <h2 id="dual-hash">Dual-Engine Visual Detection</h2>
+          <p>Peace✘ runs pure-JS image decoding (<code class="inline">pngjs</code> + <code class="inline">jpeg-js</code>) with zero external FFmpeg dependencies:</p>
+          <ul>
+            <li><strong>Exact SHA-256:</strong> Catches identical file re-uploads in &lt;1ms.</li>
+            <li><strong>64-bit Perceptual dHash:</strong> Catches resized, compressed, or slightly altered scam screenshots even when CDN URLs change.</li>
+            <li><strong>Global Cross-Server Sync:</strong> Scam templates added by a Server Owner or Bot Owner automatically protect <strong>every server</strong> running Peace✘.</li>
+            <li><strong>Zero-Trust Admin Scan:</strong> Even Administrators &amp; whitelisted staff are scanned so token-logged staff accounts are stopped instantly (1-Hour Timeout + Owner &amp; User Recovery DM cards).</li>
+          </ul>
+          <div class="cmd-box"><span>/scamdetect add image:[upload] reason:Crypto Giveaway Scam</span><button class="copy-btn" onclick="copyCmd('/scamdetect add', this)">Copy</button></div>
+          <div class="cmd-box"><span>/scamdetect list</span><button class="copy-btn" onclick="copyCmd('/scamdetect list', this)">Copy</button></div>
+        `,
+      },
+      {
+        id: 'trap',
+        group: 'Zero-Trust Security',
+        icon: '🕸️',
+        title: 'Honeypot Trap (/set trap)',
+        lead: 'Catch automated scam bots and compromised accounts in a dedicated zero-activity decoy channel.',
+        html: `
+          <h2 id="trap-setup">Setting Up the Trap</h2>
+          <p>Run <code class="inline">/set trap channel:#scam-trap</code> (or configure it in the Web Dashboard). Peace✘ immediately posts a warning card inside that channel with a <strong>Revive Me</strong> button.</p>
+          <div class="cmd-box"><span>/set trap channel:#scam-trap</span><button class="copy-btn" onclick="copyCmd('/set trap channel:#scam-trap', this)">Copy</button></div>
+          <h2 id="trap-penalty">What Happens When Triggered?</h2>
+          <ul>
+            <li><strong>Any Payload Caught:</strong> Text, links, images, GIFs, videos, audio, stickers, or embeds trigger the trap.</li>
+            <li><strong>Instant Penalty:</strong> Message is deleted immediately and the sender receives a <strong>1-Day Timeout (24 hours)</strong>.</li>
+            <li><strong>Dual DM Alerts:</strong> The Server Owner gets a detailed alert card, and the user gets a recovery DM with a <strong>Revive Me</strong> button.</li>
+          </ul>
+          <h2 id="revive-me">How Innocent Users Escape (Revive Me)</h2>
+          <div class="callout info">
+            <div class="callout-icon">🛡️</div>
+            <div class="callout-body"><strong>Anti-Bot Human Check:</strong> Clicking <strong>Revive Me</strong> (in the DM card — which works even while timed out in Discord! — or in chat) opens a quick math verification modal. Passing it removes the 1-day timeout instantly while blocking automated self-bots.</div>
+          </div>
+        `,
+      },
+      {
+        id: 'welcome',
+        group: 'Server Automation',
+        icon: '👋',
+        title: 'Welcome &amp; Exit Cards',
+        lead: 'Clean Components V2 Member Joined and Member Left cards with strict channel opt-in.',
+        html: `
+          <h2 id="no-autodetect">Explicit Channel Setup (Zero Auto-Detect)</h2>
+          <p>Peace✘ never guesses or spams random <code class="inline">#welcome</code> or <code class="inline">#exit</code> channels. Cards are only posted when an Owner or Administrator explicitly configures a channel.</p>
+          <div class="cmd-box"><span>/welcome setup channel:#welcome</span><button class="copy-btn" onclick="copyCmd('/welcome setup channel:', this)">Copy</button></div>
+          <div class="cmd-box"><span>/exit setup channel:#exit</span><button class="copy-btn" onclick="copyCmd('/exit setup channel:', this)">Copy</button></div>
+          <h2 id="card-fields">Card Contents</h2>
+          <ul>
+            <li><strong>Member Joined Card:</strong> User ID, Account Age (days + relative timestamp), Server Member count, Mention &amp; Username, and User Avatar thumbnail.</li>
+            <li><strong>Member Left Card:</strong> User ID, non-pinging Role chips held before leaving, updated Server Member count, and User Avatar thumbnail.</li>
+            <li><strong>Welcome DM:</strong> Customize your own DM greeting with <code class="inline">/welcome dm action:edit</code> or in the Web Dashboard.</li>
+          </ul>
+        `,
+      },
+      {
+        id: 'commands',
+        group: 'Command Reference',
+        icon: '⌨️',
+        title: 'All Commands Reference',
+        lead: 'Live searchable directory of every slash command registered in Peace✘.',
+        html: `
+          <div style="margin-bottom:16px;">
+            <input id="cmdFilterInput" type="text" placeholder="Filter commands (e.g. ban, trap, welcome, vc)..." oninput="filterCommandTables(this.value)" style="width:100%;padding:11px 15px;border-radius:12px;background:#0d0e13;border:1px solid var(--border);color:#fff;font-size:14px;outline:none;" />
+          </div>
+          <div id="liveCommandsContainer"><p style="color:var(--muted);">Loading live commands...</p></div>
+        `,
+      },
+      {
+        id: 'dashboard-guide',
+        group: 'Web & Troubleshooting',
+        icon: '🌐',
+        title: 'Web Dashboard &amp; OAuth2',
+        lead: 'Run the 3D Obsidian & Amber Web Dashboard locally or on Bot-Hosting.',
+        html: `
+          <h2 id="oauth-vars">Required Environment Variables</h2>
+          <ul>
+            <li><code class="inline">DISCORD_TOKEN</code> — Your bot token</li>
+            <li><code class="inline">CLIENT_ID</code> — Your Discord Application ID</li>
+            <li><code class="inline">DISCORD_CLIENT_SECRET</code> — From Discord Developer Portal → OAuth2 (ensure <strong>Public Client</strong> is OFF)</li>
+            <li><code class="inline">DASHBOARD_PORT</code> — HTTP port (default <code class="inline">2903</code>)</li>
+          </ul>
+          <h2 id="redirects">Redirect URI</h2>
+          <p>Add your callback URL under <em>Discord Developer Portal → OAuth2 → Redirects</em>:</p>
+          <div class="cmd-box"><span>http://localhost:2903/auth/callback</span><button class="copy-btn" onclick="copyCmd('http://localhost:2903/auth/callback', this)">Copy</button></div>
+        `,
+      },
+    ];
+
+    let activePageId = 'intro';
+    let liveCmdData = null;
+
+    function buildSidebar() {
+      const groups = {};
+      for (const p of DOC_PAGES) {
+        if (!groups[p.group]) groups[p.group] = [];
+        groups[p.group].push(p);
+      }
+
+      document.getElementById('docsSidebar').innerHTML = Object.entries(groups)
+        .map(
+          ([gName, pages]) => `
+          <div class="nav-group">
+            <div class="nav-group-title">${gName}</div>
+            ${pages
+              .map(
+                (p) => `
+                <button class="doc-nav-item ${p.id === activePageId ? 'active' : ''}" onclick="openPage('${p.id}')">
+                  <span>${p.icon}</span>
+                  <span>${p.title}</span>
+                </button>
+              `
+              )
+              .join('')}
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function openPage(id) {
+      const idx = DOC_PAGES.findIndex((p) => p.id === id);
+      const page = DOC_PAGES[idx === -1 ? 0 : idx];
+      activePageId = page.id;
+
+      const prev = idx > 0 ? DOC_PAGES[idx - 1] : null;
+      const next = idx < DOC_PAGES.length - 1 ? DOC_PAGES[idx + 1] : null;
+
+      document.getElementById('docsArticle').innerHTML = `
+        <div class="breadcrumb">${page.group}</div>
+        <h1>${page.title}</h1>
+        <p class="lead">${page.lead}</p>
+        ${page.html}
+        <div class="doc-pager">
+          ${prev ? `<button class="pager-btn" onclick="openPage('${prev.id}')"><span>← Previous</span><strong>${prev.title}</strong></button>` : '<div></div>'}
+          ${next ? `<button class="pager-btn next" onclick="openPage('${next.id}')"><span>Next →</span><strong>${next.title}</strong></button>` : '<div></div>'}
+        </div>
+      `;
+
+      buildSidebar();
+      buildToc();
+      if (page.id === 'commands') renderCommandsDirectory();
+      history.replaceState({}, '', `#${page.id}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function buildToc() {
+      const headings = [...document.querySelectorAll('#docsArticle h2, #docsArticle h3')];
+      const toc = document.getElementById('docsToc');
+      if (!headings.length) {
+        toc.innerHTML = '';
+        return;
+      }
+      toc.innerHTML =
+        `<div class="toc-title">On This Page</div>` +
+        headings
+          .map((h) => {
+            if (!h.id) h.id = h.textContent.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            return `<a class="toc-link" href="#${h.id}">${h.textContent}</a>`;
+          })
+          .join('');
+    }
+
+    async function renderCommandsDirectory() {
+      const el = document.getElementById('liveCommandsContainer');
+      if (!el) return;
+      if (!liveCmdData) {
+        try {
+          const res = await fetch('/api/commands');
+          const json = await res.json();
+          liveCmdData = json.categories || {};
+        } catch {
+          el.innerHTML = `<p style="color:var(--red);">Could not load commands from API.</p>`;
+          return;
+        }
+      }
+      filterCommandTables('');
+    }
+
+    function filterCommandTables(query) {
+      const el = document.getElementById('liveCommandsContainer');
+      if (!el || !liveCmdData) return;
+      const q = (query || '').trim().toLowerCase();
+
+      const blocks = Object.entries(liveCmdData)
+        .map(([cat, cmds]) => {
+          const filtered = cmds.filter(
+            (c) =>
+              !q ||
+              c.name.toLowerCase().includes(q) ||
+              (c.description || '').toLowerCase().includes(q) ||
+              (c.subcommands || []).some((s) => s.name.toLowerCase().includes(q))
+          );
+          if (!filtered.length) return '';
+          return `
+            <h2 id="cat-${cat}" style="text-transform:capitalize;">${cat} (${filtered.length})</h2>
+            <table class="cmd-table">
+              <thead><tr><th>Command</th><th>Description</th><th>Subcommands</th></tr></thead>
+              <tbody>
+                ${filtered
+                  .map(
+                    (c) => `
+                    <tr>
+                      <td><code class="inline">/${c.name}</code></td>
+                      <td>${c.description || '—'}</td>
+                      <td>${c.subcommands?.length ? c.subcommands.map((s) => `<code class="inline">${s.name}</code>`).join(' ') : '—'}</td>
+                    </tr>
+                  `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          `;
+        })
+        .filter(Boolean);
+
+      el.innerHTML = blocks.length ? blocks.join('') : `<p style="color:var(--muted);">No matching commands found.</p>`;
+      buildToc();
+    }
+
+    function copyCmd(text, btn) {
+      navigator.clipboard?.writeText(text).catch(() => {});
+      const prev = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => (btn.textContent = prev), 1400);
+    }
+
+    function openSearch() {
+      document.getElementById('searchModal').classList.add('open');
+      const inp = document.getElementById('searchInput');
+      inp.value = '';
+      renderSearchHits('');
+      setTimeout(() => inp.focus(), 40);
+    }
+    function closeSearch() {
+      document.getElementById('searchModal').classList.remove('open');
+    }
+    function renderSearchHits(q) {
+      const query = (q || '').trim().toLowerCase();
+      const hits = DOC_PAGES.filter(
+        (p) => !query || p.title.toLowerCase().includes(query) || p.lead.toLowerCase().includes(query) || p.html.toLowerCase().includes(query)
+      );
+      document.getElementById('searchResults').innerHTML = hits
+        .map(
+          (p) => `
+          <div class="search-hit" onclick="closeSearch(); openPage('${p.id}')">
+            <div><strong>${p.icon} ${p.title}</strong><div style="font-size:12px;color:var(--muted);">${p.group}</div></div>
+            <span style="color:var(--muted);font-size:12px;">Jump →</span>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearch();
+      } else if (e.key === 'Escape') {
+        closeSearch();
+      }
+    });
+
+    (async function boot() {
+      try {
+        const res = await fetch('/api/stats');
+        const s = await res.json();
+        if (s?.bot?.avatarUrl) {
+          document.getElementById('docsLogo').innerHTML = `<img src="${s.bot.avatarUrl}" alt="PeaceX" />`;
+        }
+      } catch {}
+      const hash = location.hash.replace('#', '');
+      openPage(hash || 'intro');
+    })();
+  </script>
+</body>
+</html>
