@@ -6,6 +6,7 @@ import {
   parseYouTubeCookies,
   cleanSearchQuery,
   patchSoundCloudStreamResolver,
+  findPlayableSoundCloudTrack,
   playTrackWithFallback,
 } from '../src/music/player';
 import { YouTubePlugin } from '../src/music/youtubePlugin';
@@ -220,5 +221,25 @@ describe('Music System & Interactive Button Controls', () => {
     const url2 = await mockScPlugin.getStreamURL({ url: 'https://soundcloud.com/katyperry/legendary-lovers' });
     expect(url2).toBe('https://cf-hls-media.sndcdn.com/playlist/fallback.m3u8');
     expect(origGetStreamURL).toHaveBeenCalledTimes(1);
+
+    // Rejects encrypted CBCS streams so FFmpeg never segfaults on them
+    streamLink.mockResolvedValueOnce(null);
+    origGetStreamURL.mockResolvedValueOnce('https://playback.media-streaming.soundcloud.cloud/cbcs/RZkTCXLUfEwD/aac_160k/playlist.m3u8');
+    await expect(mockScPlugin.getStreamURL({ url: 'https://soundcloud.com/katyperry/harleys-in-hawaii' })).rejects.toThrow(/CBCS/i);
+  });
+
+  it('skips CBCS-encrypted SoundCloud candidates and picks the first playable track', async () => {
+    const cbcsSong = { id: '1', name: 'Harleys In Hawaii', url: 'https://soundcloud.com/katyperry/harleys-in-hawaii' };
+    const playableSong = { id: '2', name: 'Harleys In Hawaii (Audio)', url: 'https://soundcloud.com/user/harleys-in-hawaii' };
+    const mockScPlugin = {
+      search: vi.fn(async () => [cbcsSong, playableSong]),
+      getStreamURL: vi.fn(async (song) => {
+        if (song.id === '1') throw new Error('Encrypted SoundCloud stream (CBCS) is not playable');
+        return 'https://cf-media.sndcdn.com/playable.mp3';
+      }),
+    };
+
+    const chosen = await findPlayableSoundCloudTrack(mockScPlugin, 'Katy Perry - Harleys In Hawaii');
+    expect(chosen).toBe(playableSong);
   });
 });

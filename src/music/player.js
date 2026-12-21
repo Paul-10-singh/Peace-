@@ -217,9 +217,14 @@ function cleanSearchQuery(text) {
     .trim();
 }
 
+function isEncryptedStreamUrl(url) {
+  return /\/cbcs\/|\/ctr\//i.test(String(url || ''));
+}
+
 /**
  * Wraps SoundCloudPlugin#getStreamURL so progressive (direct MP3) streams are preferred
- * over HLS (.m3u8) playlists, avoiding FFmpeg HLS/codec 183 failures on Linux hosts.
+ * over HLS (.m3u8) playlists, and encrypted CBCS/CTR streams that crash FFmpeg (SIGSEGV)
+ * are rejected cleanly so fallback can pick a playable track.
  */
 function patchSoundCloudStreamResolver(scPlugin) {
   if (!scPlugin || typeof scPlugin.getStreamURL !== 'function' || scPlugin._progressivePatched) {
@@ -232,16 +237,52 @@ function patchSoundCloudStreamResolver(scPlugin) {
     if (typeof streamLink === 'function' && song?.url) {
       try {
         const progressiveUrl = await streamLink(song.url, 'progressive');
-        if (progressiveUrl && /^https?:\/\//i.test(progressiveUrl)) {
+        if (progressiveUrl && /^https?:\/\//i.test(progressiveUrl) && !isEncryptedStreamUrl(progressiveUrl)) {
           return progressiveUrl;
         }
       } catch {
         // Fall back to default DisTube SoundCloud stream resolution
       }
     }
-    return origGetStreamURL(song);
+    const url = await origGetStreamURL(song);
+    if (isEncryptedStreamUrl(url)) {
+      throw new Error('Encrypted SoundCloud stream (CBCS) is not playable');
+    }
+    return url;
   };
   return scPlugin;
+}
+
+/**
+ * Searches SoundCloud and returns the first track whose stream URL is playable
+ * (skipping encrypted CBCS/Go+ tracks that would crash FFmpeg).
+ */
+async function findPlayableSoundCloudTrack(scPlugin, query, { member, excludeId } = {}) {
+  if (!scPlugin || !query) return null;
+  let candidates = [];
+  if (typeof scPlugin.search === 'function') {
+    const res = await scPlugin.search(query, 'track', 8, { member }).catch(() => []);
+    if (Array.isArray(res)) candidates = res;
+  } else if (typeof scPlugin.searchSong === 'function') {
+    const single = await scPlugin.searchSong(query, { member }).catch(() => null);
+    if (single) candidates = [single];
+  }
+
+  for (const track of candidates) {
+    if (!track || (excludeId && track.id === excludeId)) continue;
+    if (typeof scPlugin.getStreamURL !== 'function') {
+      return track;
+    }
+    try {
+      const streamUrl = await scPlugin.getStreamURL(track);
+      if (streamUrl && /^https?:\/\//i.test(streamUrl) && !isEncryptedStreamUrl(streamUrl)) {
+        return track;
+      }
+    } catch {
+      // Skip unplayable / CBCS-encrypted tracks and try the next search result
+    }
+  }
+  return null;
 }
 
 function initMusic(client) {
@@ -402,7 +443,7 @@ function initMusic(client) {
       const vc = queue.voiceChannel;
       const tc = queue.textChannel;
       try {
-        const fallbackSong = await scPlugin.searchSong(candidate, { member: song.member }).catch(() => null);
+        const fallbackSong = await findPlayableSoundCloudTrack(scPlugin, candidate, { member: song.member });
         if (fallbackSong) {
           fallbackSong._fallbackAttempted = true;
           await new Promise((r) => setTimeout(r, 250));
@@ -415,14 +456,16 @@ function initMusic(client) {
       } catch {}
     }
 
-    // 2. If a SoundCloud track itself failed with 183 (e.g. Go+/encrypted HLS), try an alternate SoundCloud upload.
+    // 2. If a SoundCloud track itself failed (e.g. Go+/encrypted HLS), try an alternate playable SoundCloud upload.
     if (isStreamDrop && song && song.source === 'soundcloud' && !song._scAltAttempted && queue?.voiceChannel && candidate) {
       song._scAltAttempted = true;
       const vc = queue.voiceChannel;
       const tc = queue.textChannel;
       try {
-        const results = await scPlugin.search(candidate, 'track', 5, { member: song.member }).catch(() => []);
-        const altSong = Array.isArray(results) ? results.find((r) => r && r.id !== song.id) : null;
+        const altSong = await findPlayableSoundCloudTrack(scPlugin, candidate, {
+          member: song.member,
+          excludeId: song.id,
+        });
         if (altSong) {
           altSong._scAltAttempted = true;
           altSong._fallbackAttempted = true;
@@ -852,7 +895,7 @@ async function playTrackWithFallback(client, voiceChannel, query, { textChannel,
     if (!searchCandidate) throw primaryErr;
 
     console.warn(`[PeaceX] [Music] Primary YouTube lookup failed (${primaryErr?.message || primaryErr}), trying SoundCloud fallback for "${searchCandidate}"`);
-    const scSong = await scPlugin.searchSong(searchCandidate, { member }).catch(() => null);
+    const scSong = await findPlayableSoundCloudTrack(scPlugin, searchCandidate, { member });
     if (!scSong) {
       throw primaryErr;
     }
@@ -868,6 +911,7 @@ module.exports = {
   parseYouTubeCookies,
   cleanSearchQuery,
   patchSoundCloudStreamResolver,
+  findPlayableSoundCloudTrack,
   playTrackWithFallback,
   buildMusicButtons,
   buildNowPlayingEmbed,
