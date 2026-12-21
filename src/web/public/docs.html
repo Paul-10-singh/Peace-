@@ -996,9 +996,23 @@
         groups[p.group].push(p);
       }
 
-      let html = `<div class="sidebar-nav">${Object.entries(groups)
-        .map(
-          ([gName, pages]) => `
+      const GROUP_ORDER = [
+        'Getting Started',
+        'Zero-Trust Security',
+        'Command Reference',
+        'Commands',
+        'Server Automation',
+        'Policies',
+      ];
+      const orderedNames = [
+        ...GROUP_ORDER,
+        ...Object.keys(groups).filter((g) => !GROUP_ORDER.includes(g)),
+      ];
+
+      const renderDocGroup = (gName) => {
+        const pages = groups[gName];
+        if (!pages?.length) return '';
+        return `
           <div class="nav-group">
             <div class="nav-group-title">${gName}</div>
             ${pages
@@ -1011,12 +1025,12 @@
               )
               .join('')}
           </div>
-        `
-        )
-        .join('')}`;
+        `;
+      };
 
-      if (liveCmdData) {
-        html += `
+      const renderCommandsGroup = () => {
+        if (!liveCmdData) return '';
+        return `
           <div class="nav-group">
             <div class="nav-group-title">Commands</div>
             ${Object.entries(liveCmdData)
@@ -1032,9 +1046,13 @@
               .join('')}
           </div>
         `;
-      }
+      };
 
-      html += `</div>
+      const sectionsHtml = orderedNames
+        .map((gName) => (gName === 'Commands' ? renderCommandsGroup() : renderDocGroup(gName)))
+        .join('');
+
+      const html = `<div class="sidebar-nav">${sectionsHtml}</div>
         <div class="sidebar-footer">
           <span class="sidebar-language" aria-label="Current language: English">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg>
