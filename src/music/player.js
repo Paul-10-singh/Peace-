@@ -324,7 +324,17 @@ function initMusic(client) {
     }
   });
 
+  const ffmpegLogs = new Map();
+
   distubeInstance.on('finishSong', async (queue, song) => {
+    const elapsed = Number(queue?.currentTime || 0);
+    if (elapsed < 3) {
+      const tail = queue?.id ? ffmpegLogs.get(queue.id) : null;
+      console.warn(
+        `[PeaceX] [Music] Song ended early (${elapsed}s): "${song?.name || 'unknown'}" [${song?.source || 'unknown'}]` +
+          (tail?.length ? `\n[PeaceX] [FFmpeg tail]: ${tail.join(' | ')}` : '')
+      );
+    }
     if (queue._funMode) return;
     if (queue._nowPlayingMessage) {
       const prevMsg = queue._nowPlayingMessage;
@@ -361,7 +371,6 @@ function initMusic(client) {
     }
   });
 
-  const ffmpegLogs = new Map();
   distubeInstance.on('ffmpegDebug', (line) => {
     const text = String(line || '').trim();
     if (!text) return;
