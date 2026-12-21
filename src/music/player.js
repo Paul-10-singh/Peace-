@@ -387,7 +387,7 @@ function initMusic(client) {
       console.error('[PeaceX] [Music Error]:', msg);
     }
 
-    const isStreamDrop = /183|403|forbidden|status code|invalid data/i.test(msg);
+    const isStreamDrop = /183|403|forbidden|status code|invalid data|could not play|could not prepare player|decipher|signature|sign in to confirm|no stream url|not available/i.test(msg);
     const candidate = cleanSearchQuery(song?.name || '');
 
     // 1. If a non-SoundCloud track (e.g. YouTube) failed at FFmpeg stream open, retry once via SoundCloud.
