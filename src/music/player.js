@@ -210,15 +210,12 @@ function parseYouTubeCookies(raw) {
 
 function cleanSearchQuery(text) {
   return String(text || '')
-    .replace(/\((?:(?:official\s*(?:music\s*)?|lyric(?:al)?\s*)(?:video|audio|lyrics?)|lyrics?|audio|hd|4k|full\s*song)\)/gi, '')
-    .replace(/\[(?:(?:official\s*(?:music\s*)?|lyric(?:al)?\s*)(?:video|audio|lyrics?)|lyrics?|audio|hd|4k|full\s*song)\]/gi, '')
+    .replace(/\((?:(?:official\s*(?:music\s*)?|lyric(?:al)?\s*)(?:video|audio|lyrics?)?|lyrics?|audio|hd|4k|full\s*song)\)/gi, '')
+    .replace(/\[(?:(?:official\s*(?:music\s*)?|lyric(?:al)?\s*)(?:video|audio|lyrics?)?|lyrics?|audio|hd|4k|full\s*song)\]/gi, '')
     .replace(/\|.*$/, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
-
-const STREAM_USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 /**
  * Wraps SoundCloudPlugin#getStreamURL so progressive (direct MP3) streams are preferred
@@ -265,7 +262,6 @@ function initMusic(client) {
           reconnect: 1,
           reconnect_streamed: 1,
           reconnect_delay_max: 5,
-          user_agent: STREAM_USER_AGENT,
         },
       },
     },
