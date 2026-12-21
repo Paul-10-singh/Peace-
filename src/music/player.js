@@ -390,15 +390,19 @@ function initMusic(client) {
     const isStreamDrop = /183|403|forbidden|status code|invalid data|could not play|could not prepare player|decipher|signature|sign in to confirm|no stream url|not available/i.test(msg);
     const candidate = cleanSearchQuery(song?.name || '');
 
-    // 1. If a non-SoundCloud track (e.g. YouTube) failed at FFmpeg stream open, retry once via SoundCloud.
+    // 1. If a non-SoundCloud track (e.g. YouTube) failed at stream prep/FFmpeg, retry once via SoundCloud
+    //    after letting DisTube's #handlePlayingError finish any queue.stop() cleanup.
     if (isStreamDrop && song && song.source !== 'soundcloud' && !song._fallbackAttempted && queue?.voiceChannel && candidate) {
       song._fallbackAttempted = true;
+      const vc = queue.voiceChannel;
+      const tc = queue.textChannel;
       try {
         const fallbackSong = await scPlugin.searchSong(candidate, { member: song.member }).catch(() => null);
         if (fallbackSong) {
           fallbackSong._fallbackAttempted = true;
-          await distubeInstance.play(queue.voiceChannel, fallbackSong, {
-            textChannel: queue.textChannel,
+          await new Promise((r) => setTimeout(r, 250));
+          await distubeInstance.play(vc, fallbackSong, {
+            textChannel: tc,
             member: song.member,
           });
           return;
@@ -409,14 +413,17 @@ function initMusic(client) {
     // 2. If a SoundCloud track itself failed with 183 (e.g. Go+/encrypted HLS), try an alternate SoundCloud upload.
     if (isStreamDrop && song && song.source === 'soundcloud' && !song._scAltAttempted && queue?.voiceChannel && candidate) {
       song._scAltAttempted = true;
+      const vc = queue.voiceChannel;
+      const tc = queue.textChannel;
       try {
         const results = await scPlugin.search(candidate, 'track', 5, { member: song.member }).catch(() => []);
         const altSong = Array.isArray(results) ? results.find((r) => r && r.id !== song.id) : null;
         if (altSong) {
           altSong._scAltAttempted = true;
           altSong._fallbackAttempted = true;
-          await distubeInstance.play(queue.voiceChannel, altSong, {
-            textChannel: queue.textChannel,
+          await new Promise((r) => setTimeout(r, 250));
+          await distubeInstance.play(vc, altSong, {
+            textChannel: tc,
             member: song.member,
           });
           return;
@@ -805,6 +812,16 @@ async function playTrackWithFallback(client, voiceChannel, query, { textChannel,
   let resolved = null;
   try {
     resolved = await distube.handler.resolve(query, { member });
+    // Pre-verify stream URL before distube.play() so YouTube decipher/player errors fall back cleanly
+    // without racing DisTube's internal #handlePlayingError -> queue.stop().
+    if (
+      resolved &&
+      !Array.isArray(resolved.songs) &&
+      resolved.source !== 'soundcloud' &&
+      typeof distube.handler?.attachStreamInfo === 'function'
+    ) {
+      await distube.handler.attachStreamInfo(resolved);
+    }
     await distube.play(voiceChannel, resolved, { textChannel, member });
     return { resolved, source: resolved?.source || 'youtube' };
   } catch (primaryErr) {
