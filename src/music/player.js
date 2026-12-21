@@ -228,6 +228,16 @@ function initMusic(client) {
     emitNewSongOnly: true,
     emitAddSongWhenCreatingQueue: false,
     emitAddListWhenCreatingQueue: false,
+    ffmpeg: {
+      ...(ffmpeg ? { path: ffmpeg } : {}),
+      args: {
+        input: {
+          reconnect: 1,
+          reconnect_streamed: 1,
+          reconnect_delay_max: 5,
+        },
+      },
+    },
     customFilters: {
       extreme_bass: 'bass=g=30:f=90:w=0.6,equalizer=f=60:width_type=h:width=50:g=25,volume=2.2,alimiter=limit=0.98',
     },
@@ -324,12 +334,35 @@ function initMusic(client) {
     }
   });
 
-  distubeInstance.on('error', (error, queue, song) => {
-    console.error('[PeaceX] [Music Error]:', error?.message || error);
+  distubeInstance.on('error', async (error, queue, song) => {
+    const msg = error?.message || String(error);
+    console.error('[PeaceX] [Music Error]:', msg);
+
+    // If FFmpeg exited with 183 (HTTP 403/stream drop on YouTube CDN) on a non-SoundCloud track,
+    // automatically retry once via SoundCloud before surfacing an error.
+    const isStreamDrop = /183|403|forbidden|status code/i.test(msg);
+    if (isStreamDrop && song && song.source !== 'soundcloud' && !song._fallbackAttempted && queue?.voiceChannel) {
+      song._fallbackAttempted = true;
+      const candidate = cleanSearchQuery(song.name || '');
+      if (candidate) {
+        try {
+          const fallbackSong = await scPlugin.searchSong(candidate, { member: song.member }).catch(() => null);
+          if (fallbackSong) {
+            fallbackSong._fallbackAttempted = true;
+            await distubeInstance.play(queue.voiceChannel, fallbackSong, {
+              textChannel: queue.textChannel,
+              member: song.member,
+            });
+            return;
+          }
+        } catch {}
+      }
+    }
+
     const textChannel = queue?.textChannel;
     if (textChannel?.send) {
       textChannel.send({
-        embeds: [errorEmbed({ title: 'Music Playback Error', description: `An error occurred: \`${(error?.message || String(error)).slice(0, 150)}\`` })],
+        embeds: [errorEmbed({ title: 'Music Playback Error', description: `An error occurred: \`${msg.slice(0, 150)}\`` })],
       }).catch(() => {});
     }
   });
