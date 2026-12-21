@@ -213,6 +213,25 @@ async function handleApiRequest(req, res, client, urlObj) {
   // 1b) Public Commands Reference Catalog (for /docs)
   if (pathname === '/api/commands' && method === 'GET') {
     const categories = {};
+    const flattenSubcommands = (options = []) => {
+      const entries = [];
+      for (const option of options) {
+        if (option.type === 1) {
+          entries.push({
+            name: option.name,
+            description: option.description || '',
+          });
+        } else if (option.type === 2) {
+          for (const sub of option.options || []) {
+            entries.push({
+              name: `${option.name} ${sub.name}`,
+              description: sub.description || '',
+            });
+          }
+        }
+      }
+      return entries;
+    };
     const addCmd = (cat, cmdObj) => {
       const key = cat || 'general';
       if (!categories[key]) categories[key] = [];
@@ -221,9 +240,7 @@ async function handleApiRequest(req, res, client, urlObj) {
       categories[key].push({
         name: j.name,
         description: j.description || '',
-        subcommands: (j.options || [])
-          .filter((o) => o.type === 1)
-          .map((o) => ({ name: o.name, description: o.description || '' })),
+        subcommands: flattenSubcommands(j.options || []),
       });
     };
 
