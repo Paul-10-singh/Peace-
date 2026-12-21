@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Peace✘ Docs — Official Documentation &amp; Command Guide</title>
+  <link rel="icon" type="image/png" href="/favicon.png" />
   <style>
     :root {
       --bg-deep: #070b16;
@@ -1252,6 +1253,8 @@
         const s = await res.json();
         if (s?.bot?.avatarUrl) {
           document.getElementById('docsLogo').innerHTML = `<img src="${s.bot.avatarUrl}" alt="PeaceX" />`;
+          const iconEl = document.querySelector('link[rel*="icon"]');
+          if (iconEl) iconEl.href = s.bot.avatarUrl;
         }
       } catch {}
 

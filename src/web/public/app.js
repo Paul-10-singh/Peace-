@@ -540,6 +540,8 @@ async function loadStats() {
     document.getElementById('navBotName').textContent = b.tag || 'Peace✘ ᴾᴿᴼ';
     if (b.avatarUrl) {
       document.getElementById('navBotAvatar').innerHTML = `<img src="${esc(b.avatarUrl)}" alt="PeaceX" />`;
+      const iconEl = document.querySelector('link[rel*="icon"]');
+      if (iconEl) iconEl.href = b.avatarUrl;
     }
     document.getElementById('statGuilds').textContent = Number(b.guildCount || 0).toLocaleString();
     document.getElementById('statUsers').textContent = Number(b.userCount || 0).toLocaleString();
