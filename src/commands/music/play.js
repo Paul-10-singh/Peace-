@@ -7,6 +7,7 @@ const { Playlist } = require('distube');
 const { reply } = require('../../utils/helpers');
 const { errorEmbed } = require('../../utils/decorations');
 const { destroyConnection } = require('../../utils/voice247');
+const { playTrackWithFallback } = require('../../music/player');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -52,12 +53,8 @@ module.exports = {
         destroyConnection(interaction.guild);
       }
 
-      // Resolve track metadata first to construct the minimalist queue notification embed
-      const resolved = await client.distube.handler.resolve(query, {
-        member: interaction.member,
-      });
-
-      await client.distube.play(voiceChannel, resolved, {
+      // Resolve & play via YouTube-first engine with automatic SoundCloud fallback
+      const { resolved } = await playTrackWithFallback(client, voiceChannel, query, {
         textChannel: interaction.channel,
         member: interaction.member,
       });

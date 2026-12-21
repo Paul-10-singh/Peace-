@@ -1,5 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
-import { buildMusicButtons, buildNowPlayingEmbed, handleMusicButton } from '../src/music/player';
+import {
+  buildMusicButtons,
+  buildNowPlayingEmbed,
+  handleMusicButton,
+  parseYouTubeCookies,
+  cleanSearchQuery,
+  playTrackWithFallback,
+} from '../src/music/player';
 import { YouTubePlugin } from '../src/music/youtubePlugin';
 import playCommand from '../src/commands/music/play';
 import pauseCommand from '../src/commands/music/pause';
@@ -147,5 +154,49 @@ describe('Music System & Interactive Button Controls', () => {
     const query = plugin.createSearchQuery(song);
     expect(typeof query).toBe('string');
     expect(query.length).toBeGreaterThan(0);
+  });
+
+  it('parses YOUTUBE_COOKIE and cleans noisy song search queries', () => {
+    expect(parseYouTubeCookies('SID=abc123; HSID=xyz789')).toEqual([
+      { name: 'SID', value: 'abc123' },
+      { name: 'HSID', value: 'xyz789' },
+    ]);
+    expect(parseYouTubeCookies('[{"name":"SAPISID","value":"v1"}]')).toEqual([
+      { name: 'SAPISID', value: 'v1' },
+    ]);
+    expect(parseYouTubeCookies('')).toBeUndefined();
+
+    expect(cleanSearchQuery('Mozhigalin Mounathiley (Official Video) | Ragul T')).toBe('Mozhigalin Mounathiley');
+    expect(cleanSearchQuery('Arabic Kuthu [Lyrical Video]')).toBe('Arabic Kuthu');
+  });
+
+  it('plays via YouTube first and falls back to SoundCloud when YouTube fails', async () => {
+    const ytSong = { name: 'Mozhigalin Mounathiley', source: 'youtube' };
+    const scSong = { name: 'Mozhigalin Mounathiley (SC)', source: 'soundcloud' };
+
+    // 1. Primary YouTube succeeds
+    const mockClientOk = {
+      distube: {
+        handler: { resolve: vi.fn(async () => ytSong) },
+        play: vi.fn(async () => true),
+        _scPlugin: { searchSong: vi.fn() },
+      },
+    };
+    const res1 = await playTrackWithFallback(mockClientOk, { id: 'vc1' }, 'Mozhigalin Mounathiley', {});
+    expect(res1.source).toBe('youtube');
+    expect(mockClientOk.distube._scPlugin.searchSong).not.toHaveBeenCalled();
+
+    // 2. Primary YouTube fails -> falls back to SoundCloud cleanly
+    const mockClientFallback = {
+      distube: {
+        handler: { resolve: vi.fn(async () => { throw new Error('Sign in to confirm you are not a bot'); }) },
+        play: vi.fn(async () => true),
+        _scPlugin: { searchSong: vi.fn(async () => scSong) },
+      },
+    };
+    const res2 = await playTrackWithFallback(mockClientFallback, { id: 'vc1' }, 'Mozhigalin Mounathiley (Official Audio)', {});
+    expect(res2.source).toBe('soundcloud');
+    expect(mockClientFallback.distube._scPlugin.searchSong).toHaveBeenCalledWith('Mozhigalin Mounathiley', { member: undefined });
+    expect(mockClientFallback.distube.play).toHaveBeenCalledWith({ id: 'vc1' }, scSong, { textChannel: undefined, member: undefined });
   });
 });

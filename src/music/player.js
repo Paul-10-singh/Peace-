@@ -47,7 +47,7 @@ if (!global.__distubeUrlPatched) {
 const { SpotifyPlugin } = require('@distube/spotify');
 const { SoundCloudPlugin } = require('@distube/soundcloud');
 const { DirectLinkPlugin } = require('@distube/direct-link');
-const { YouTubePlugin } = require('./youtubePlugin');
+const { YouTubePlugin: DistubeYouTubePlugin } = require('@distube/youtube');
 const {
   ActionRowBuilder,
   ButtonBuilder,
@@ -185,8 +185,44 @@ function buildFunModeButtons(isPaused = false) {
   return [row];
 }
 
+function parseYouTubeCookies(raw) {
+  if (!raw || typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    } catch {}
+  }
+  const cookies = trimmed
+    .split(';')
+    .map((part) => {
+      const idx = part.indexOf('=');
+      if (idx === -1) return null;
+      const name = part.slice(0, idx).trim();
+      const value = part.slice(idx + 1).trim();
+      return name ? { name, value } : null;
+    })
+    .filter(Boolean);
+  return cookies.length ? cookies : undefined;
+}
+
+function cleanSearchQuery(text) {
+  return String(text || '')
+    .replace(/\((?:(?:official\s*(?:music\s*)?|lyric(?:al)?\s*)(?:video|audio|lyrics?)|lyrics?|audio|hd|4k|full\s*song)\)/gi, '')
+    .replace(/\[(?:(?:official\s*(?:music\s*)?|lyric(?:al)?\s*)(?:video|audio|lyrics?)|lyrics?|audio|hd|4k|full\s*song)\]/gi, '')
+    .replace(/\|.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function initMusic(client) {
   if (distubeInstance) return distubeInstance;
+
+  const ytCookies = parseYouTubeCookies(process.env.YOUTUBE_COOKIE);
+  const ytPlugin = new DistubeYouTubePlugin(ytCookies ? { cookies: ytCookies } : {});
+  const scPlugin = new SoundCloudPlugin();
 
   distubeInstance = new DisTube(client, {
     emitNewSongOnly: true,
@@ -196,12 +232,13 @@ function initMusic(client) {
       extreme_bass: 'bass=g=30:f=90:w=0.6,equalizer=f=60:width_type=h:width=50:g=25,volume=2.2,alimiter=limit=0.98',
     },
     plugins: [
+      ytPlugin,
       new SpotifyPlugin(),
-      new YouTubePlugin(),
-      new SoundCloudPlugin(),
+      scPlugin,
       new DirectLinkPlugin(),
     ],
   });
+  distubeInstance._scPlugin = scPlugin;
 
   client.distube = distubeInstance;
 
@@ -337,7 +374,7 @@ function initMusic(client) {
     }
   });
 
-  console.log('[PeaceX] ✓ DisTube Music Engine initialized (Spotify, SoundCloud, YouTube, Direct Streams).');
+  console.log('[PeaceX] ✓ DisTube Music Engine initialized (YouTube First, Spotify, SoundCloud Fallback, Direct Streams).');
   return distubeInstance;
 }
 
@@ -663,9 +700,54 @@ async function playFunTrack(interaction, client, trackNumber) {
   }
 }
 
+async function playTrackWithFallback(client, voiceChannel, query, { textChannel, member } = {}) {
+  const distube = client?.distube || distubeInstance;
+  if (!distube) throw new Error('Music engine is not initialized');
+
+  let resolved = null;
+  try {
+    resolved = await distube.handler.resolve(query, { member });
+    await distube.play(voiceChannel, resolved, { textChannel, member });
+    return { resolved, source: resolved?.source || 'youtube' };
+  } catch (primaryErr) {
+    // Do not retry Voice Connect errors or local files
+    if (primaryErr?.errorCode === 'VOICE_CONNECT_FAILED') {
+      throw primaryErr;
+    }
+
+    const scPlugin =
+      distube._scPlugin ||
+      (Array.isArray(distube.plugins)
+        ? distube.plugins.find((p) => p?.constructor?.name === 'SoundCloudPlugin')
+        : null);
+
+    const isDirectUrl = /^https?:\/\/soundcloud\.com\//i.test(query);
+    if (!scPlugin || typeof scPlugin.searchSong !== 'function' || isDirectUrl) {
+      throw primaryErr;
+    }
+
+    const searchCandidate = cleanSearchQuery(
+      resolved?.name && !/^https?:\/\//i.test(resolved.name) ? resolved.name : query
+    );
+    if (!searchCandidate) throw primaryErr;
+
+    console.warn(`[PeaceX] [Music] Primary YouTube lookup failed (${primaryErr?.message || primaryErr}), trying SoundCloud fallback for "${searchCandidate}"`);
+    const scSong = await scPlugin.searchSong(searchCandidate, { member }).catch(() => null);
+    if (!scSong) {
+      throw primaryErr;
+    }
+
+    await distube.play(voiceChannel, scSong, { textChannel, member });
+    return { resolved: scSong, source: 'soundcloud' };
+  }
+}
+
 module.exports = {
   initMusic,
   getDisTube,
+  parseYouTubeCookies,
+  cleanSearchQuery,
+  playTrackWithFallback,
   buildMusicButtons,
   buildNowPlayingEmbed,
   buildFunModeEmbed,
