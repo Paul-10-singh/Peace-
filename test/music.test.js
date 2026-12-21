@@ -5,6 +5,7 @@ import {
   handleMusicButton,
   parseYouTubeCookies,
   cleanSearchQuery,
+  patchSoundCloudStreamResolver,
   playTrackWithFallback,
 } from '../src/music/player';
 import { YouTubePlugin } from '../src/music/youtubePlugin';
@@ -198,5 +199,26 @@ describe('Music System & Interactive Button Controls', () => {
     expect(res2.source).toBe('soundcloud');
     expect(mockClientFallback.distube._scPlugin.searchSong).toHaveBeenCalledWith('Mozhigalin Mounathiley', { member: undefined });
     expect(mockClientFallback.distube.play).toHaveBeenCalledWith({ id: 'vc1' }, scSong, { textChannel: undefined, member: undefined });
+  });
+
+  it('prefers progressive MP3 SoundCloud streams and falls back to default HLS resolver', async () => {
+    const origGetStreamURL = vi.fn(async () => 'https://cf-hls-media.sndcdn.com/playlist/fallback.m3u8');
+    const streamLink = vi.fn(async () => 'https://cf-media.sndcdn.com/progressive.mp3');
+    const mockScPlugin = {
+      soundcloud: { util: { streamLink } },
+      getStreamURL: origGetStreamURL,
+    };
+
+    patchSoundCloudStreamResolver(mockScPlugin);
+    const url1 = await mockScPlugin.getStreamURL({ url: 'https://soundcloud.com/katyperry/harleys-in-hawaii' });
+    expect(url1).toBe('https://cf-media.sndcdn.com/progressive.mp3');
+    expect(streamLink).toHaveBeenCalledWith('https://soundcloud.com/katyperry/harleys-in-hawaii', 'progressive');
+    expect(origGetStreamURL).not.toHaveBeenCalled();
+
+    // When progressive returns null, falls back to original HLS resolver
+    streamLink.mockResolvedValueOnce(null);
+    const url2 = await mockScPlugin.getStreamURL({ url: 'https://soundcloud.com/katyperry/legendary-lovers' });
+    expect(url2).toBe('https://cf-hls-media.sndcdn.com/playlist/fallback.m3u8');
+    expect(origGetStreamURL).toHaveBeenCalledTimes(1);
   });
 });

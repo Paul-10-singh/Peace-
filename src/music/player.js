@@ -217,12 +217,42 @@ function cleanSearchQuery(text) {
     .trim();
 }
 
+const STREAM_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+/**
+ * Wraps SoundCloudPlugin#getStreamURL so progressive (direct MP3) streams are preferred
+ * over HLS (.m3u8) playlists, avoiding FFmpeg HLS/codec 183 failures on Linux hosts.
+ */
+function patchSoundCloudStreamResolver(scPlugin) {
+  if (!scPlugin || typeof scPlugin.getStreamURL !== 'function' || scPlugin._progressivePatched) {
+    return scPlugin;
+  }
+  const origGetStreamURL = scPlugin.getStreamURL.bind(scPlugin);
+  scPlugin._progressivePatched = true;
+  scPlugin.getStreamURL = async function patchedGetStreamURL(song) {
+    const streamLink = scPlugin?.soundcloud?.util?.streamLink;
+    if (typeof streamLink === 'function' && song?.url) {
+      try {
+        const progressiveUrl = await streamLink(song.url, 'progressive');
+        if (progressiveUrl && /^https?:\/\//i.test(progressiveUrl)) {
+          return progressiveUrl;
+        }
+      } catch {
+        // Fall back to default DisTube SoundCloud stream resolution
+      }
+    }
+    return origGetStreamURL(song);
+  };
+  return scPlugin;
+}
+
 function initMusic(client) {
   if (distubeInstance) return distubeInstance;
 
   const ytCookies = parseYouTubeCookies(process.env.YOUTUBE_COOKIE);
   const ytPlugin = new DistubeYouTubePlugin(ytCookies ? { cookies: ytCookies } : {});
-  const scPlugin = new SoundCloudPlugin();
+  const scPlugin = patchSoundCloudStreamResolver(new SoundCloudPlugin());
 
   distubeInstance = new DisTube(client, {
     emitNewSongOnly: true,
@@ -235,6 +265,7 @@ function initMusic(client) {
           reconnect: 1,
           reconnect_streamed: 1,
           reconnect_delay_max: 5,
+          user_agent: STREAM_USER_AGENT,
         },
       },
     },
@@ -334,29 +365,63 @@ function initMusic(client) {
     }
   });
 
+  const ffmpegLogs = new Map();
+  distubeInstance.on('ffmpegDebug', (line) => {
+    const text = String(line || '').trim();
+    if (!text) return;
+    const match = /^\[(\d+)\]\s*(.*)$/.exec(text);
+    const key = match ? match[1] : '_global';
+    const msgLine = match ? match[2] : text;
+    if (!ffmpegLogs.has(key)) ffmpegLogs.set(key, []);
+    const buf = ffmpegLogs.get(key);
+    buf.push(msgLine);
+    if (buf.length > 8) buf.shift();
+  });
+
   distubeInstance.on('error', async (error, queue, song) => {
     const msg = error?.message || String(error);
-    console.error('[PeaceX] [Music Error]:', msg);
+    const recentFfmpeg = queue?.id ? ffmpegLogs.get(queue.id) : null;
+    if (/ffmpeg/i.test(msg) && recentFfmpeg?.length) {
+      console.error('[PeaceX] [Music Error]:', msg, '\n[PeaceX] [FFmpeg tail]:', recentFfmpeg.join(' | '));
+    } else {
+      console.error('[PeaceX] [Music Error]:', msg);
+    }
 
-    // If FFmpeg exited with 183 (HTTP 403/stream drop on YouTube CDN) on a non-SoundCloud track,
-    // automatically retry once via SoundCloud before surfacing an error.
-    const isStreamDrop = /183|403|forbidden|status code/i.test(msg);
-    if (isStreamDrop && song && song.source !== 'soundcloud' && !song._fallbackAttempted && queue?.voiceChannel) {
+    const isStreamDrop = /183|403|forbidden|status code|invalid data/i.test(msg);
+    const candidate = cleanSearchQuery(song?.name || '');
+
+    // 1. If a non-SoundCloud track (e.g. YouTube) failed at FFmpeg stream open, retry once via SoundCloud.
+    if (isStreamDrop && song && song.source !== 'soundcloud' && !song._fallbackAttempted && queue?.voiceChannel && candidate) {
       song._fallbackAttempted = true;
-      const candidate = cleanSearchQuery(song.name || '');
-      if (candidate) {
-        try {
-          const fallbackSong = await scPlugin.searchSong(candidate, { member: song.member }).catch(() => null);
-          if (fallbackSong) {
-            fallbackSong._fallbackAttempted = true;
-            await distubeInstance.play(queue.voiceChannel, fallbackSong, {
-              textChannel: queue.textChannel,
-              member: song.member,
-            });
-            return;
-          }
-        } catch {}
-      }
+      try {
+        const fallbackSong = await scPlugin.searchSong(candidate, { member: song.member }).catch(() => null);
+        if (fallbackSong) {
+          fallbackSong._fallbackAttempted = true;
+          await distubeInstance.play(queue.voiceChannel, fallbackSong, {
+            textChannel: queue.textChannel,
+            member: song.member,
+          });
+          return;
+        }
+      } catch {}
+    }
+
+    // 2. If a SoundCloud track itself failed with 183 (e.g. Go+/encrypted HLS), try an alternate SoundCloud upload.
+    if (isStreamDrop && song && song.source === 'soundcloud' && !song._scAltAttempted && queue?.voiceChannel && candidate) {
+      song._scAltAttempted = true;
+      try {
+        const results = await scPlugin.search(candidate, 'track', 5, { member: song.member }).catch(() => []);
+        const altSong = Array.isArray(results) ? results.find((r) => r && r.id !== song.id) : null;
+        if (altSong) {
+          altSong._scAltAttempted = true;
+          altSong._fallbackAttempted = true;
+          await distubeInstance.play(queue.voiceChannel, altSong, {
+            textChannel: queue.textChannel,
+            member: song.member,
+          });
+          return;
+        }
+      } catch {}
     }
 
     const textChannel = queue?.textChannel;
@@ -780,6 +845,7 @@ module.exports = {
   getDisTube,
   parseYouTubeCookies,
   cleanSearchQuery,
+  patchSoundCloudStreamResolver,
   playTrackWithFallback,
   buildMusicButtons,
   buildNowPlayingEmbed,
