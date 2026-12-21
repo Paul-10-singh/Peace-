@@ -11,6 +11,9 @@
  */
 const path = require('path');
 const fs = require('fs');
+const http = require('http');
+const crypto = require('crypto');
+const { Readable } = require('stream');
 const { pathToFileURL } = require('url');
 const { DisTube, Song } = require('distube');
 
@@ -221,10 +224,161 @@ function isEncryptedStreamUrl(url) {
   return /\/cbcs\/|\/ctr\//i.test(String(url || ''));
 }
 
+const STREAM_FETCH_HEADERS = {
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  Accept: '*/*',
+};
+
+const proxyTokens = new Map();
+let streamProxyServer = null;
+let streamProxyOrigin = null;
+
+/**
+ * Rewrites HLS playlist (.m3u8) segment and EXT-X-MAP URIs to route through the local
+ * Node.js HTTP proxy so FFmpeg never performs HTTPS/TLS requests directly.
+ */
+function rewriteM3u8Urls(m3u8Text, baseUrl, proxyOrigin) {
+  const toProxy = (rawUri) => {
+    try {
+      const abs = new NativeURL(rawUri, baseUrl).href;
+      return `${proxyOrigin}/seg?u=${encodeURIComponent(abs)}`;
+    } catch {
+      return rawUri;
+    }
+  };
+
+  return String(m3u8Text || '')
+    .split(/\r?\n/)
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return line;
+      if (trimmed.startsWith('#')) {
+        return line.replace(/URI="([^"]+)"/gi, (_, uri) => `URI="${toProxy(uri)}"`);
+      }
+      return toProxy(trimmed);
+    })
+    .join('\n');
+}
+
+async function pipeRemoteToResponse(remoteUrl, res, proxyOrigin) {
+  const upstream = await fetch(remoteUrl, { headers: STREAM_FETCH_HEADERS, redirect: 'follow' });
+  if (!upstream.ok) {
+    res.writeHead(upstream.status);
+    res.end(`Upstream HTTP ${upstream.status}`);
+    return;
+  }
+
+  const ct = String(upstream.headers.get('content-type') || '').toLowerCase();
+  const isPlaylist = ct.includes('mpegurl') || /\.m3u8(\?|$)/i.test(remoteUrl);
+
+  if (isPlaylist) {
+    const rawText = await upstream.text();
+    const rewritten = rewriteM3u8Urls(rawText, upstream.url || remoteUrl, proxyOrigin);
+    res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+    res.end(rewritten);
+    return;
+  }
+
+  const headers = {};
+  if (ct) headers['Content-Type'] = ct;
+  const cl = upstream.headers.get('content-length');
+  if (cl) headers['Content-Length'] = cl;
+  res.writeHead(200, headers);
+
+  if (!upstream.body) {
+    res.end();
+    return;
+  }
+  const nodeStream = Readable.fromWeb(upstream.body);
+  nodeStream.on('error', () => {
+    if (!res.destroyed) res.destroy();
+  });
+  res.on('close', () => {
+    if (!nodeStream.destroyed) nodeStream.destroy();
+  });
+  nodeStream.pipe(res);
+}
+
+/**
+ * Starts a loopback-only HTTP proxy (127.0.0.1:0) that fetches HTTPS audio & HLS streams
+ * via Node.js fetch() so static FFmpeg binaries on Linux never SIGSEGV on TLS/DNS.
+ */
+function ensureStreamProxy() {
+  if (streamProxyOrigin) return Promise.resolve(streamProxyOrigin);
+  if (streamProxyServer) {
+    return new Promise((resolve) => {
+      streamProxyServer.once('listening', () => resolve(streamProxyOrigin));
+    });
+  }
+
+  return new Promise((resolve, reject) => {
+    const srv = http.createServer(async (req, res) => {
+      try {
+        const reqUrl = new NativeURL(req.url, 'http://127.0.0.1');
+        if (reqUrl.pathname.startsWith('/stream/')) {
+          const token = reqUrl.pathname.slice('/stream/'.length).replace(/\.m3u8$/i, '');
+          const entry = proxyTokens.get(token);
+          if (!entry) {
+            res.writeHead(404);
+            res.end('Not found');
+            return;
+          }
+          await pipeRemoteToResponse(entry.url, res, streamProxyOrigin);
+          return;
+        }
+        if (reqUrl.pathname === '/seg') {
+          const target = reqUrl.searchParams.get('u') || '';
+          if (!/^https?:\/\//i.test(target) || /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(target)) {
+            res.writeHead(400);
+            res.end('Invalid segment URL');
+            return;
+          }
+          await pipeRemoteToResponse(target, res, streamProxyOrigin);
+          return;
+        }
+        res.writeHead(404);
+        res.end('Not found');
+      } catch (err) {
+        if (!res.headersSent) {
+          res.writeHead(502);
+          res.end(err?.message || 'Proxy error');
+        } else if (!res.destroyed) {
+          res.destroy();
+        }
+      }
+    });
+
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      streamProxyOrigin = `http://127.0.0.1:${addr.port}`;
+      resolve(streamProxyOrigin);
+    });
+    srv.unref();
+    streamProxyServer = srv;
+  });
+}
+
+function proxifyStreamUrl(remoteUrl) {
+  if (!streamProxyOrigin || !/^https?:\/\//i.test(String(remoteUrl || ''))) {
+    return remoteUrl;
+  }
+  // Prune expired tokens (> 30 min)
+  const now = Date.now();
+  for (const [k, v] of proxyTokens.entries()) {
+    if (now - v.createdAt > 30 * 60 * 1000) proxyTokens.delete(k);
+  }
+  const token = crypto.randomBytes(12).toString('hex');
+  proxyTokens.set(token, { url: remoteUrl, createdAt: now });
+  const ext = /\.m3u8(\?|$)/i.test(remoteUrl) ? '.m3u8' : '';
+  return `${streamProxyOrigin}/stream/${token}${ext}`;
+}
+
 /**
  * Wraps SoundCloudPlugin#getStreamURL so progressive (direct MP3) streams are preferred
- * over HLS (.m3u8) playlists, and encrypted CBCS/CTR streams that crash FFmpeg (SIGSEGV)
- * are rejected cleanly so fallback can pick a playable track.
+ * over HLS (.m3u8) playlists, encrypted CBCS/CTR streams that crash FFmpeg (SIGSEGV)
+ * are rejected cleanly, and HTTPS streams are routed via the local Node HTTP proxy.
  */
 function patchSoundCloudStreamResolver(scPlugin) {
   if (!scPlugin || typeof scPlugin.getStreamURL !== 'function' || scPlugin._progressivePatched) {
@@ -238,7 +392,7 @@ function patchSoundCloudStreamResolver(scPlugin) {
       try {
         const progressiveUrl = await streamLink(song.url, 'progressive');
         if (progressiveUrl && /^https?:\/\//i.test(progressiveUrl) && !isEncryptedStreamUrl(progressiveUrl)) {
-          return progressiveUrl;
+          return proxifyStreamUrl(progressiveUrl);
         }
       } catch {
         // Fall back to default DisTube SoundCloud stream resolution
@@ -248,7 +402,7 @@ function patchSoundCloudStreamResolver(scPlugin) {
     if (isEncryptedStreamUrl(url)) {
       throw new Error('Encrypted SoundCloud stream (CBCS) is not playable');
     }
-    return url;
+    return proxifyStreamUrl(url);
   };
   return scPlugin;
 }
@@ -287,6 +441,10 @@ async function findPlayableSoundCloudTrack(scPlugin, query, { member, excludeId 
 
 function initMusic(client) {
   if (distubeInstance) return distubeInstance;
+
+  ensureStreamProxy().catch((err) => {
+    console.warn('[PeaceX] [Music] Local stream proxy failed to start:', err?.message || err);
+  });
 
   const ytCookies = parseYouTubeCookies(process.env.YOUTUBE_COOKIE);
   const ytPlugin = new DistubeYouTubePlugin(ytCookies ? { cookies: ytCookies } : {});
@@ -910,6 +1068,8 @@ module.exports = {
   getDisTube,
   parseYouTubeCookies,
   cleanSearchQuery,
+  rewriteM3u8Urls,
+  ensureStreamProxy,
   patchSoundCloudStreamResolver,
   findPlayableSoundCloudTrack,
   playTrackWithFallback,

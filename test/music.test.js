@@ -5,6 +5,7 @@ import {
   handleMusicButton,
   parseYouTubeCookies,
   cleanSearchQuery,
+  rewriteM3u8Urls,
   patchSoundCloudStreamResolver,
   findPlayableSoundCloudTrack,
   playTrackWithFallback,
@@ -241,5 +242,28 @@ describe('Music System & Interactive Button Controls', () => {
 
     const chosen = await findPlayableSoundCloudTrack(mockScPlugin, 'Katy Perry - Harleys In Hawaii');
     expect(chosen).toBe(playableSong);
+  });
+
+  it('rewrites HLS m3u8 segment and EXT-X-MAP URIs through the local HTTP stream proxy', () => {
+    const sampleM3u8 = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-MAP:URI="init.mp4?token=abc"',
+      '#EXTINF:4.0,',
+      'seg-001.m4s?token=abc',
+      '#EXTINF:4.0,',
+      'https://cdn.example.com/seg-002.m4s',
+      '#EXT-X-ENDLIST',
+    ].join('\n');
+
+    const rewritten = rewriteM3u8Urls(
+      sampleM3u8,
+      'https://playback.media-streaming.soundcloud.cloud/track/aac_160k/playlist.m3u8',
+      'http://127.0.0.1:45678'
+    );
+
+    expect(rewritten).toContain('#EXT-X-MAP:URI="http://127.0.0.1:45678/seg?u=https%3A%2F%2Fplayback.media-streaming.soundcloud.cloud%2Ftrack%2Faac_160k%2Finit.mp4%3Ftoken%3Dabc"');
+    expect(rewritten).toContain('http://127.0.0.1:45678/seg?u=https%3A%2F%2Fplayback.media-streaming.soundcloud.cloud%2Ftrack%2Faac_160k%2Fseg-001.m4s%3Ftoken%3Dabc');
+    expect(rewritten).toContain('http://127.0.0.1:45678/seg?u=https%3A%2F%2Fcdn.example.com%2Fseg-002.m4s');
   });
 });
