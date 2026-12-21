@@ -26,7 +26,7 @@
         <div class="nav-links" id="navLinks">
           <button class="nav-link active" data-view="landing" onclick="navigateTo('/')">Overview</button>
           <button class="nav-link" data-view="dashboard" onclick="openDashboardOrLogin()">Dashboard</button>
-          <a class="nav-link" id="navSupportLink" href="#" target="_blank" rel="noopener">Support</a>
+          <a class="nav-link" id="navSupportLink" href="https://discord.gg/BcHWDYggSC" target="_blank" rel="noopener">Support</a>
           <a class="nav-link" href="/docs">Docs</a>
         </div>
 
@@ -154,7 +154,7 @@
               <h2 class="footer-title">Let’s keep<br /><span>it peaceful.</span></h2>
               <p>Need a hand or ready to add Peace✘ to your server? We’re one click away.</p>
               <div class="footer-actions">
-                <a class="btn-pill btn-amber" id="footerSupportLink" href="#" target="_blank" rel="noopener">Message support <span aria-hidden="true">↗</span></a>
+                <a class="btn-pill btn-amber" id="footerSupportLink" href="https://discord.gg/BcHWDYggSC" target="_blank" rel="noopener">Message support <span aria-hidden="true">↗</span></a>
                 <button class="btn-pill btn-dark" id="developerInfoBtn" type="button" aria-haspopup="dialog" aria-controls="developerModal" aria-expanded="false" onclick="openDeveloperInfo()">Developer Info <span aria-hidden="true">↗</span></button>
                 <a class="btn-pill btn-dark" id="footerInviteLink" href="#" target="_blank" rel="noopener">Invite Peace✘ <span aria-hidden="true">↗</span></a>
               </div>
@@ -230,19 +230,59 @@
     <button class="developer-modal-scrim" type="button" tabindex="-1" aria-label="Close developer information" onclick="closeDeveloperInfo()"></button>
     <section class="developer-card" role="dialog" aria-modal="true" aria-labelledby="developerName" aria-describedby="developerBio">
       <div class="developer-banner">
-        <div class="developer-banner-orbit" aria-hidden="true"></div>
+        <img
+          class="developer-banner-img"
+          src="https://cdn.discordapp.com/attachments/1458168439066595515/1584618608120832162/hp3z971.jpg?ex=6b2aae94&is=6b295d14&hm=5da57c53c334c2fc7684c554e69b8dce234fe7972f66c817ed083d740c27b889&"
+          alt="ACE XD profile banner"
+        />
         <button class="developer-dialog-close" type="button" aria-label="Close developer information" onclick="closeDeveloperInfo()">×</button>
       </div>
       <div class="developer-profile">
-        <div class="developer-avatar" aria-hidden="true">AX</div>
+        <div class="developer-avatar">
+          <img
+            class="developer-avatar-img"
+            src="https://cdn.discordapp.com/attachments/1458168439066595515/1584618632179224706/nn54n3m.jpg?ex=6b2aae9a&is=6b295d1a&hm=45598af269039fb3adf166a55561b2ae63b9edcfc5125eacd06fa8edde16d8d5&"
+            alt="ACE XD avatar"
+          />
+        </div>
         <div class="developer-name-row">
           <h2 id="developerName">ACE XD</h2>
           <span class="developer-role">✦ Developer</span>
         </div>
-        <p class="developer-handle">@c4rolin_smith</p>
+        <div class="developer-handle-row">
+          <p class="developer-handle">@paul.code</p>
+          <span class="developer-dot" aria-hidden="true">•</span>
+          <span class="developer-subrole">Developer</span>
+        </div>
+        <div class="developer-badges-pill" aria-label="Developer badges">
+          <span class="dev-badge" title="Active Developer">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="#e84b4b"/><path d="M9 20h6M12 16v4" stroke="#e84b4b" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <span class="dev-badge" title="Gaming / Bot Creator">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 10a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4l1 5a2.5 2.5 0 0 1-4.3 1.7L13.5 15h-3L9.3 16.7A2.5 2.5 0 0 1 5 15l1-5Z" fill="#f5a623"/><circle cx="15.5" cy="10.5" r="1" fill="#181b25"/><path d="M8.5 9.5v2M7.5 10.5h2" stroke="#181b25" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span>
+          <span class="dev-badge" title="3+ Years">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3c4 2.5 6 6.2 6 9.5a6 6 0 1 1-12 0C6 9.2 8 5.5 12 3Z" fill="#38b87c"/><text x="12" y="16" text-anchor="middle" fill="#0d1b14" font-size="9" font-weight="900">3</text></svg>
+          </span>
+          <span class="dev-badge" title="HypeSquad / Shield">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z" fill="#9b7bf7"/><path d="m9.5 11.5 2.5 2.5 2.5-2.5" stroke="#181b25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="dev-badge" title="Security Engineer">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17.5 4.5 19.5 6.5 9.5 16.5l-2-2 10-10ZM6 16l2 2-3 1 1-3Z" fill="#3ad4d8"/></svg>
+          </span>
+          <span class="dev-badge" title="System Architect">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="#4cd97b"/><path d="M8 20h8M12 16v4" stroke="#4cd97b" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <span class="dev-badge-more">+3</span>
+        </div>
         <div class="developer-separator"></div>
         <h3>About me</h3>
-        <p class="developer-bio" id="developerBio">Building Peace✘ and tools that help keep Discord communities safe.</p>
+        <div class="developer-bio developer-gitlog" id="developerBio">
+          <div class="gitlog-header">git log --author= <strong>ace</strong></div>
+          <div class="gitlog-line"><span class="gitlog-icon" aria-hidden="true">⚡</span><span>feat: <strong>built Peace✘</strong></span></div>
+          <div class="gitlog-line"><span class="gitlog-icon" aria-hidden="true">⚡</span><span>feat: run <strong>RC Scripts</strong> → <a href="https://discord.gg/AcdxWZEH98" target="_blank" rel="noopener">discord.gg/AcdxWZEH98</a></span></div>
+          <div class="gitlog-line"><span class="gitlog-icon" aria-hidden="true">⚡</span><span>init: <strong>TNC OFFICIAL</strong> → <a href="https://discord.gg/Wt6dcKMrVY" target="_blank" rel="noopener">discord.gg/Wt6dcKMrVY</a></span></div>
+        </div>
         <div class="developer-profile-tags">
           <span>Founder</span>
           <span>Peace✘ Developer</span>

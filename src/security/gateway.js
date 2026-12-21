@@ -280,7 +280,7 @@ async function checkBlockedImageHit(client, message, cfg, sec) {
           .setStyle(ButtonStyle.Link),
       ];
 
-      const support = process.env.SUPPORT_URL || 'https://discord.gg/yMfNeX9wvf';
+      const support = process.env.SUPPORT_URL || 'https://discord.gg/BcHWDYggSC';
       if (support) {
         buttons.push(
           new ButtonBuilder()

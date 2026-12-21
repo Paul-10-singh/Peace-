@@ -2214,6 +2214,13 @@ body.developer-modal-open {
     linear-gradient(125deg, #091326, #182544 55%, #101528);
 }
 
+.developer-banner-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .developer-banner::before,
 .developer-banner::after {
   content: "";
@@ -2284,19 +2291,30 @@ body.developer-modal-open {
 }
 
 .developer-avatar {
+  position: relative;
+  z-index: 2;
   display: grid;
   width: 74px;
   height: 74px;
   margin-top: -37px;
   margin-bottom: 12px;
   place-items: center;
+  overflow: hidden;
   border: 5px solid #141823;
   border-radius: 50%;
-  background: linear-gradient(145deg, #5cbce8, #7762da 65%, #b15bd1);
+  background: #141823;
   color: #fff;
   font-size: 20px;
   font-weight: 850;
   box-shadow: 0 8px 26px rgba(64, 144, 230, 0.34);
+}
+
+.developer-avatar-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
 }
 
 .developer-name-row {
@@ -2322,15 +2340,59 @@ body.developer-modal-open {
   font-weight: 700;
 }
 
-.developer-handle {
+.developer-handle-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 3px;
+}
+
+.developer-handle {
   color: #a7afc1;
   font-size: 12px;
+  font-weight: 600;
+}
+
+.developer-dot,
+.developer-subrole {
+  color: #8f98ad;
+  font-size: 12px;
+}
+
+.developer-badges-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(14, 17, 26, 0.86);
+}
+
+.dev-badge {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.dev-badge svg {
+  width: 15px;
+  height: 15px;
+}
+
+.dev-badge-more {
+  margin-left: 2px;
+  color: #cdd5e5;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .developer-separator {
   height: 1px;
-  margin: 18px 0;
+  margin: 16px 0;
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -2345,6 +2407,45 @@ body.developer-modal-open {
   color: #b7c0d0;
   font-size: 13px;
   line-height: 1.6;
+}
+
+.developer-gitlog {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+}
+
+.gitlog-header {
+  color: #cfd8e8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}
+
+.gitlog-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #b7c0d0;
+}
+
+.gitlog-line strong {
+  color: #eef3fc;
+  font-weight: 700;
+}
+
+.gitlog-line a {
+  color: #7bb8ff;
+  text-decoration: none;
+}
+
+.gitlog-line a:hover {
+  text-decoration: underline;
+}
+
+.gitlog-icon {
+  font-size: 12px;
+  line-height: 1;
 }
 
 .developer-profile-tags {

@@ -200,7 +200,7 @@ async function handleApiRequest(req, res, client, urlObj) {
         userCount: totalMembers,
         blockedScamTemplates: globalScams.length,
         totalScamHits,
-        supportUrl: process.env.SUPPORT_URL || 'https://discord.gg/yMfNeX9wvf',
+        supportUrl: process.env.SUPPORT_URL || 'https://discord.gg/BcHWDYggSC',
         inviteUrl: inviteUrl(client),
       },
       auth: {
