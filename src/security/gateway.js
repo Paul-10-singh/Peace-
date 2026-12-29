@@ -44,6 +44,15 @@ function enabled(client, guildId) {
 async function onAuditEvent(client, { guild, capability, label, actor, entityId, metadata = {} }) {
   if (!guild || !enabled(client, guild.id)) return { escalated: false };
 
+  const sec = get(guild.id, 'security');
+  if (sec?.antiNuke?.enabled === false) {
+    return { escalated: false, reason: 'antinuke-disabled' };
+  }
+  const { isModuleEnabled } = require('./antiNukeConfig');
+  if (sec?.antiNuke && !isModuleEnabled(guild.id, capability)) {
+    return { escalated: false, reason: 'module-disabled' };
+  }
+
   const decision = await client.security.engine.dispatch(capability, {
     client, guild, actor, target: entityId, label, metadata,
   });
