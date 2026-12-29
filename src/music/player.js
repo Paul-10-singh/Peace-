@@ -95,45 +95,22 @@ function buildMusicButtons(queue) {
     new ButtonBuilder()
       .setCustomId('music_pause_resume')
       .setEmoji(isPaused ? E.play : E.pause)
-      .setStyle(isPaused ? ButtonStyle.Success : ButtonStyle.Primary),
+      .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId('music_skip')
       .setEmoji(E.skip)
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId('music_stop')
-      .setLabel('Stop')
+      .setLabel('✘')
       .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId('music_loop')
       .setEmoji(loopEmoji)
-      .setStyle(loopMode > 0 ? ButtonStyle.Success : ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId('music_shuffle')
-      .setEmoji(E.shuffle)
       .setStyle(ButtonStyle.Secondary)
   );
 
-  const row2 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId('music_voldown')
-      .setEmoji(E.volumedown)
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId('music_volup')
-      .setEmoji(E.volumeup)
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId('music_queue')
-      .setEmoji(E.music)
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId('music_filters_menu')
-      .setEmoji(E.audioFilter)
-      .setStyle(ButtonStyle.Secondary)
-  );
-
-  return [row1, row2];
+  return [row1];
 }
 
 function buildNowPlayingEmbed(queue, song) {

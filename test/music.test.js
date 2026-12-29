@@ -57,34 +57,23 @@ describe('Music System & Interactive Button Controls', () => {
     };
 
     const rows = buildMusicButtons(mockQueue);
-    expect(rows.length).toBe(2);
+    expect(rows.length).toBe(1);
 
     const row1Buttons = rows[0].components.map((c) => c.data.custom_id);
-    expect(row1Buttons).toContain('music_pause_resume');
-    expect(row1Buttons).toContain('music_skip');
-    expect(row1Buttons).toContain('music_stop');
-    expect(row1Buttons).toContain('music_loop');
-    expect(row1Buttons).toContain('music_shuffle');
+    expect(row1Buttons).toEqual(['music_pause_resume', 'music_skip', 'music_stop', 'music_loop']);
 
-    const row2Buttons = rows[1].components.map((c) => c.data.custom_id);
-    expect(row2Buttons).toContain('music_voldown');
-    expect(row2Buttons).toContain('music_volup');
-    expect(row2Buttons).toContain('music_queue');
-    expect(row2Buttons).toContain('music_filters_menu');
-
-    // Verify Stop button has letters only (no emoji)
+    // Verify Stop button has ✘ label only (no emoji) and Danger style
     const stopBtn = rows[0].components.find((c) => c.data.custom_id === 'music_stop');
-    expect(stopBtn.data.label).toBe('Stop');
+    expect(stopBtn.data.label).toBe('✘');
     expect(stopBtn.data.emoji).toBeUndefined();
+    expect(stopBtn.data.style).toBe(4); // ButtonStyle.Danger
 
-    // Verify all other buttons have emojis only (no label / letters removed)
-    const emojiOnlyButtons = [
-      ...rows[0].components.filter((c) => c.data.custom_id !== 'music_stop'),
-      ...rows[1].components,
-    ];
-    for (const btn of emojiOnlyButtons) {
+    // Verify all other buttons use Secondary style (no background color) and emojis only
+    const otherButtons = rows[0].components.filter((c) => c.data.custom_id !== 'music_stop');
+    for (const btn of otherButtons) {
       expect(btn.data.label).toBeUndefined();
       expect(btn.data.emoji).toBeDefined();
+      expect(btn.data.style).toBe(2); // ButtonStyle.Secondary
     }
   });
 
