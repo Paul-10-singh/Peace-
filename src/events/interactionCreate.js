@@ -276,6 +276,26 @@ module.exports = {
         await closeTicketFlow(interaction, client);
         return;
       }
+      if (interaction.customId === 'ticket_claim') {
+        const { claimTicketFlow } = require('../commands/moderation/ticketpanel.js');
+        await claimTicketFlow(interaction);
+        return;
+      }
+      if (interaction.customId === 'ticket_transcript') {
+        const { saveTranscriptFlow } = require('../commands/moderation/ticketpanel.js');
+        await saveTranscriptFlow(interaction, client, { closeAfter: false });
+        return;
+      }
+      if (interaction.customId === 'ticket_cat_open') {
+        const { buildCategoryManagerContent } = require('../commands/moderation/ticketpanel.js');
+        await interaction.reply(buildCategoryManagerContent(interaction.guild));
+        return;
+      }
+      if (interaction.customId === 'ticket_cat_add' || interaction.customId === 'ticket_cat_reset') {
+        const { handleTicketCategoryInteraction } = require('../commands/moderation/ticketpanel.js');
+        await handleTicketCategoryInteraction(interaction);
+        return;
+      }
       // Acknowledge buttons from older/removed panels so Discord does not show
       // "The application did not respond" for stale component messages.
       await interaction.deferUpdate().catch(() => {});
@@ -304,6 +324,11 @@ module.exports = {
       if (interaction.customId === 'namestyle_modal') {
         const { handleNameStyleModal } = require('../utils/nameStylePanel');
         await handleNameStyleModal(interaction);
+      }
+      if (interaction.customId === 'ticket_cat_add_modal') {
+        const { handleTicketCategoryInteraction } = require('../commands/moderation/ticketpanel.js');
+        await handleTicketCategoryInteraction(interaction);
+        return;
       }
       if (interaction.customId.startsWith('tempvc:modal:')) {
         const { handleModal } = require('../utils/tempvcPanel');
@@ -336,6 +361,11 @@ module.exports = {
       if (interaction.customId.startsWith('tempvc:')) {
         const { handlePanel } = require('../utils/tempvcPanel');
         await handlePanel(interaction).catch(() => {});
+        return;
+      }
+      if (interaction.customId === 'ticket_cat_remove' && interaction.values?.[0]) {
+        const { handleTicketCategoryInteraction } = require('../commands/moderation/ticketpanel.js');
+        await handleTicketCategoryInteraction(interaction);
         return;
       }
       if (interaction.customId === 'ticket_select' && interaction.values?.[0]) {
