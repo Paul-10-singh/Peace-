@@ -187,6 +187,30 @@ function normalizeArtworkUrl(url) {
   return s;
 }
 
+function isYtOrSpotifyThumb(url) {
+  return /ytimg\.com|ggpht\.com|scdn\.co|spotifycdn\.com/i.test(String(url || ''));
+}
+
+async function resolvePreferredThumbnail(distube, song) {
+  if (!song) return null;
+  if (song._preferredThumbnail) return song._preferredThumbnail;
+  if (isYtOrSpotifyThumb(song.thumbnail)) return song.thumbnail;
+
+  const ytPlugin = distube?._ytPlugin;
+  const query = cleanSearchQuery(song.name || '');
+  if (ytPlugin && typeof ytPlugin.searchSong === 'function' && query) {
+    try {
+      const ytSong = await ytPlugin.searchSong(query, { member: song.member }).catch(() => null);
+      if (ytSong?.thumbnail) {
+        song._preferredThumbnail = ytSong.thumbnail;
+        song.thumbnail = ytSong.thumbnail;
+        return ytSong.thumbnail;
+      }
+    } catch {}
+  }
+  return song.thumbnail || null;
+}
+
 /**
  * Extracts a vibrant average RGB accent color from a JPEG/PNG song thumbnail.
  */
@@ -617,6 +641,7 @@ function initMusic(client) {
     ],
   });
   distubeInstance._scPlugin = scPlugin;
+  distubeInstance._ytPlugin = ytPlugin;
 
   client.distube = distubeInstance;
 
@@ -658,7 +683,8 @@ function initMusic(client) {
         prevMsg.delete().catch(() => {});
       }
 
-      // Enrich missing SoundCloud artwork with uploader avatar and extract dominant album color
+      // Prefer YouTube / Spotify artwork over SoundCloud artwork, then extract dominant accent color
+      await resolvePreferredThumbnail(distubeInstance, song);
       if (!song.thumbnail && song.source === 'soundcloud' && scPlugin?.soundcloud?.tracks?.get && song.url) {
         const scTrack = await scPlugin.soundcloud.tracks.get(song.url).catch(() => null);
         const art = scTrack?.artwork_url || scTrack?.user?.avatar_url || null;
@@ -1214,6 +1240,11 @@ async function playTrackWithFallback(client, voiceChannel, query, { textChannel,
     const scSong = await findPlayableSoundCloudTrack(scPlugin, searchCandidate, { member });
     if (!scSong) {
       throw primaryErr;
+    }
+
+    if (resolved?.thumbnail) {
+      scSong._preferredThumbnail = resolved.thumbnail;
+      scSong.thumbnail = resolved.thumbnail;
     }
 
     await distube.play(voiceChannel, scSong, { textChannel, member });
