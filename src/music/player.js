@@ -55,10 +55,16 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ContainerBuilder,
   EmbedBuilder,
   MessageFlags,
   PermissionFlagsBits,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
   StringSelectMenuBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
 } = require('discord.js');
 const ffmpeg = require('ffmpeg-static');
 const { BRAND, footer, successEmbed, errorEmbed, warningEmbed } = require('../utils/decorations');
@@ -159,6 +165,87 @@ function buildNowPlayingEmbed(queue, song) {
   }
 
   return embed;
+}
+
+function buildProgressBar(currentSec = 0, totalSec = 0, width = 14) {
+  const safeTotal = Number(totalSec) > 0 ? Number(totalSec) : 0;
+  const safeCurrent = Math.max(0, Number(currentSec) || 0);
+  const ratio = safeTotal > 0 ? Math.min(1, safeCurrent / safeTotal) : 0;
+  const pos = Math.min(width - 1, Math.max(0, Math.round(ratio * (width - 1))));
+  return `${'▬'.repeat(pos)}🔘${'▬'.repeat(Math.max(0, width - 1 - pos))}`;
+}
+
+/**
+ * Builds the Spotify-style Components V2 Now Playing card with album art thumbnail,
+ * live progress bar, audio status, and embedded playback control rows.
+ */
+function buildNowPlayingPayload(queue, song) {
+  const loopLabel = queue.repeatMode === 1 ? 'Track' : queue.repeatMode === 2 ? 'Queue' : 'Off';
+  const statusIcon = queue.paused ? '⏸️' : '▶️';
+  const currentFormatted = queue.formattedCurrentTime || '00:00';
+  const totalFormatted = song.formattedDuration || '∞';
+  const songTitle = song.name ? String(song.name).slice(0, 140) : 'Unknown Track';
+  const songUrl = song.url || 'https://discord.com';
+  const uploader = song.uploader?.name ? String(song.uploader.name).slice(0, 60) : 'Peace✘ Music';
+  const userTag = song.user?.id ? `<@${song.user.id}>` : (song.user?.username || 'Unknown');
+  const filterNames = Array.isArray(queue.filters?.names) && queue.filters.names.length
+    ? queue.filters.names.join(', ')
+    : 'None';
+
+  const bar = buildProgressBar(queue.currentTime || 0, song.duration || 0, 14);
+  const thumbUrl =
+    song.thumbnail ||
+    queue.client?.user?.displayAvatarURL?.({ extension: 'png', size: 256 }) ||
+    'https://cdn.discordapp.com/embed/avatars/0.png';
+
+  const container = new ContainerBuilder()
+    .setAccentColor(queue.paused ? 0x5865f2 : 0xc87a28)
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            [
+              `-# ${statusIcon} NOW PLAYING • Peace✘ Music`,
+              `### [${songTitle}](${songUrl})`,
+              `**${uploader}** • Requested by ${userTag}`,
+            ].join('\n')
+          )
+        )
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(thumbUrl))
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          `\`${currentFormatted}\` ${bar} \`${totalFormatted}\``,
+          `🔊 **${queue.volume ?? 50}%**  •  🔁 **${loopLabel}**  •  🎛️ **Filter:** ${filterNames}`,
+        ].join('\n')
+      )
+    )
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+
+  const rows = buildMusicButtons(queue);
+  for (const row of rows) {
+    container.addActionRowComponents(row);
+  }
+
+  return {
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
+  };
+}
+
+function clearProgressTimer(queue) {
+  if (queue?._progressTimer) {
+    clearInterval(queue._progressTimer);
+    queue._progressTimer = null;
+  }
+}
+
+function refreshNowPlayingMessage(queue) {
+  if (queue?._nowPlayingMessage?.edit && queue.songs?.[0]) {
+    const payload = buildNowPlayingPayload(queue, queue.songs[0]);
+    queue._nowPlayingMessage.edit(payload).catch(() => {});
+  }
 }
 
 function buildFunModeEmbed(trackName = 'Av1') {
@@ -508,16 +595,27 @@ function initMusic(client) {
       // Normal music playback - ensure funMode state is cleared
       funModeGuilds.delete(queue.id);
       queue._funMode = false;
+      clearProgressTimer(queue);
 
       if (queue._nowPlayingMessage) {
         const prevMsg = queue._nowPlayingMessage;
         queue._nowPlayingMessage = null;
         prevMsg.delete().catch(() => {});
       }
-      const embed = buildNowPlayingEmbed(queue, song);
-      const components = buildMusicButtons(queue);
-      const msg = await queue.textChannel?.send({ embeds: [embed], components });
+      const payload = buildNowPlayingPayload(queue, song);
+      const msg = await queue.textChannel?.send(payload);
       queue._nowPlayingMessage = msg;
+
+      if (msg && Number(song?.duration) > 0) {
+        queue._progressTimer = setInterval(() => {
+          if (!queue.songs?.[0] || queue.stopped || !queue._nowPlayingMessage) {
+            clearProgressTimer(queue);
+            return;
+          }
+          if (!queue.paused) refreshNowPlayingMessage(queue);
+        }, 12000);
+        if (typeof queue._progressTimer.unref === 'function') queue._progressTimer.unref();
+      }
     } catch (err) {
       console.error('[PeaceX] [Music] Failed to send playSong embed:', err.message);
     }
@@ -526,6 +624,7 @@ function initMusic(client) {
   const ffmpegLogs = new Map();
 
   distubeInstance.on('finishSong', async (queue, song) => {
+    clearProgressTimer(queue);
     const elapsed = Number(queue?.currentTime || 0);
     if (elapsed < 3) {
       const tail = queue?.id ? ffmpegLogs.get(queue.id) : null;
@@ -547,6 +646,7 @@ function initMusic(client) {
   distubeInstance.on('addList', () => {});
 
   distubeInstance.on('finish', (queue) => {
+    clearProgressTimer(queue);
     if (queue._funMode) return;
     if (queue._nowPlayingMessage) {
       const prevMsg = queue._nowPlayingMessage;
@@ -562,6 +662,7 @@ function initMusic(client) {
   });
 
   distubeInstance.on('deleteQueue', (queue) => {
+    clearProgressTimer(queue);
     funModeGuilds.delete(queue.id);
     if (queue._nowPlayingMessage) {
       const prevMsg = queue._nowPlayingMessage;
@@ -760,12 +861,8 @@ async function handleMusicButton(interaction, client) {
           queue.pause();
           await interaction.reply({ content: `${E.pause} Paused playback.`, flags: MessageFlags.Ephemeral });
         }
-        // Update now playing buttons if message exists
-        if (queue._nowPlayingMessage?.edit && queue.songs[0]) {
-          const embed = buildNowPlayingEmbed(queue, queue.songs[0]);
-          const components = buildMusicButtons(queue);
-          queue._nowPlayingMessage.edit({ embeds: [embed], components }).catch(() => {});
-        }
+        // Update now playing card if message exists
+        refreshNowPlayingMessage(queue);
         break;
       }
 
@@ -803,11 +900,7 @@ async function handleMusicButton(interaction, client) {
         queue.setRepeatMode(next);
         const modeName = next === 1 ? `${E.loop} Track Repeat` : next === 2 ? `${E.Repeat} Queue Repeat` : 'Disabled';
         await interaction.reply({ content: `🔁 Loop mode set to: **${modeName}**`, flags: MessageFlags.Ephemeral });
-        if (queue._nowPlayingMessage?.edit && queue.songs[0]) {
-          const embed = buildNowPlayingEmbed(queue, queue.songs[0]);
-          const components = buildMusicButtons(queue);
-          queue._nowPlayingMessage.edit({ embeds: [embed], components }).catch(() => {});
-        }
+        refreshNowPlayingMessage(queue);
         break;
       }
 
@@ -821,6 +914,7 @@ async function handleMusicButton(interaction, client) {
         const newVol = Math.max(0, queue.volume - 10);
         queue.setVolume(newVol);
         await interaction.reply({ content: `${E.volumedown} Volume decreased to **${newVol}%**.`, flags: MessageFlags.Ephemeral });
+        refreshNowPlayingMessage(queue);
         break;
       }
 
@@ -828,6 +922,7 @@ async function handleMusicButton(interaction, client) {
         const newVol = Math.min(100, queue.volume + 10);
         queue.setVolume(newVol);
         await interaction.reply({ content: `${E.volumeup} Volume increased to **${newVol}%**.`, flags: MessageFlags.Ephemeral });
+        refreshNowPlayingMessage(queue);
         break;
       }
 
@@ -891,11 +986,7 @@ async function handleMusicButton(interaction, client) {
           queue.filters.add(preset);
           await interaction.reply({ content: `${E.audioFilter} Applied filter: **${preset}**`, flags: MessageFlags.Ephemeral });
         }
-        if (queue._nowPlayingMessage?.edit && queue.songs[0]) {
-          const embed = buildNowPlayingEmbed(queue, queue.songs[0]);
-          const components = buildMusicButtons(queue);
-          queue._nowPlayingMessage.edit({ embeds: [embed], components }).catch(() => {});
-        }
+        refreshNowPlayingMessage(queue);
         break;
       }
 
@@ -1075,6 +1166,8 @@ module.exports = {
   playTrackWithFallback,
   buildMusicButtons,
   buildNowPlayingEmbed,
+  buildProgressBar,
+  buildNowPlayingPayload,
   buildFunModeEmbed,
   buildFunModeButtons,
   playFunTrack,

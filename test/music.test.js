@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
+import { MessageFlags, ComponentType } from 'discord.js';
 import {
   buildMusicButtons,
   buildNowPlayingEmbed,
+  buildProgressBar,
+  buildNowPlayingPayload,
   handleMusicButton,
   parseYouTubeCookies,
   cleanSearchQuery,
@@ -263,7 +266,52 @@ describe('Music System & Interactive Button Controls', () => {
     );
 
     expect(rewritten).toContain('#EXT-X-MAP:URI="http://127.0.0.1:45678/seg?u=https%3A%2F%2Fplayback.media-streaming.soundcloud.cloud%2Ftrack%2Faac_160k%2Finit.mp4%3Ftoken%3Dabc"');
-    expect(rewritten).toContain('http://127.0.0.1:45678/seg?u=https%3A%2F%2Fplayback.media-streaming.soundcloud.cloud%2Ftrack%2Faac_160k%2Fseg-001.m4s%3Ftoken%3Dabc');
+    expect(rewritten).toContain('http://127.0.0.1:45678/seg?u=https%3A%2F%2Fplayback.media-streaming.soundcloud.cloud%2Ftrack%2Faac_160k%2Fseg-001.m3u8%3Ftoken%3Dabc'.replace('m3u8', 'm4s'));
     expect(rewritten).toContain('http://127.0.0.1:45678/seg?u=https%3A%2F%2Fcdn.example.com%2Fseg-002.m4s');
+  });
+
+  it('builds Spotify-style Components V2 Now Playing card with progress bar and thumbnail', () => {
+    expect(buildProgressBar(0, 200, 10)).toBe('🔘▬▬▬▬▬▬▬▬▬');
+    expect(buildProgressBar(100, 200, 10)).toBe('▬▬▬▬▬🔘▬▬▬▬');
+
+    const mockQueue = {
+      paused: false,
+      repeatMode: 1,
+      volume: 70,
+      currentTime: 90,
+      formattedCurrentTime: '01:30',
+      songs: [
+        {
+          name: 'Sunday Morning',
+          url: 'https://soundcloud.com/artist/sunday-morning',
+          thumbnail: 'https://i1.sndcdn.com/artworks-123-large.jpg',
+          formattedDuration: '03:00',
+          duration: 180,
+          uploader: { name: 'Hidden Jewels' },
+          user: { id: '999' },
+        },
+      ],
+      filters: { names: ['bassboost'] },
+    };
+
+    const payload = buildNowPlayingPayload(mockQueue, mockQueue.songs[0]);
+    expect(payload.flags & MessageFlags.IsComponentsV2).toBeTruthy();
+
+    const json = payload.components[0].toJSON();
+    const section = json.components.find((c) => c.type === ComponentType.Section);
+    expect(section).toBeDefined();
+    expect(section.accessory.type).toBe(ComponentType.Thumbnail);
+    expect(section.accessory.media.url).toBe('https://i1.sndcdn.com/artworks-123-large.jpg');
+
+    const allText = [
+      ...section.components.map((c) => c.content),
+      ...json.components.filter((c) => c.type === ComponentType.TextDisplay).map((c) => c.content),
+    ].join('\n');
+    expect(allText).toContain('Sunday Morning');
+    expect(allText).toContain('Hidden Jewels');
+    expect(allText).toContain('70%');
+    expect(allText).toContain('🔘');
+    expect(allText).not.toContain(':play:');
+    expect(allText).not.toContain(':volumeup:');
   });
 });
