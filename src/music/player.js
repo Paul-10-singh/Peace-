@@ -167,6 +167,9 @@ function buildNowPlayingEmbed(queue, song) {
   return embed;
 }
 
+const jpeg = require('jpeg-js');
+const { PNG } = require('pngjs');
+
 function buildProgressBar(currentSec = 0, totalSec = 0, width = 14) {
   const safeTotal = Number(totalSec) > 0 ? Number(totalSec) : 0;
   const safeCurrent = Math.max(0, Number(currentSec) || 0);
@@ -175,37 +178,94 @@ function buildProgressBar(currentSec = 0, totalSec = 0, width = 14) {
   return `${'▬'.repeat(pos)}🔘${'▬'.repeat(Math.max(0, width - 1 - pos))}`;
 }
 
+function normalizeArtworkUrl(url) {
+  if (!url) return null;
+  const s = String(url).trim();
+  if (/i1\.sndcdn\.com\/artworks-.*-large\./i.test(s)) {
+    return s.replace(/-large\./i, '-t500x500.');
+  }
+  return s;
+}
+
+/**
+ * Extracts a vibrant average RGB accent color from a JPEG/PNG song thumbnail.
+ */
+async function extractDominantColor(imageUrl) {
+  if (!imageUrl || !/^https?:\/\//i.test(imageUrl)) return null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const resp = await fetch(imageUrl, { signal: controller.signal }).finally(() => clearTimeout(timer));
+    if (!resp.ok) return null;
+    const buf = Buffer.from(await resp.arrayBuffer());
+    let pixels = null;
+    if (buf[0] === 0xff && buf[1] === 0xd8) {
+      pixels = jpeg.decode(buf, { useTArray: true })?.data;
+    } else if (buf[0] === 0x89 && buf[1] === 0x50) {
+      pixels = PNG.sync.read(buf)?.data;
+    }
+    if (!pixels || pixels.length < 4) return null;
+
+    let rSum = 0;
+    let gSum = 0;
+    let bSum = 0;
+    let count = 0;
+    const step = Math.max(4, Math.floor(pixels.length / 4 / 400) * 4);
+    for (let i = 0; i + 3 < pixels.length; i += step) {
+      const r = pixels[i];
+      const g = pixels[i + 1];
+      const b = pixels[i + 2];
+      const a = pixels[i + 3];
+      if (a < 128) continue;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      if (max < 25 || min > 235) continue;
+      rSum += r;
+      gSum += g;
+      bSum += b;
+      count += 1;
+    }
+    if (!count) return null;
+    const rAvg = Math.round(rSum / count);
+    const gAvg = Math.round(gSum / count);
+    const bAvg = Math.round(bSum / count);
+    return (rAvg << 16) | (gAvg << 8) | bAvg;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Builds the Spotify-style Components V2 Now Playing card with album art thumbnail,
- * live progress bar, audio status, and embedded playback control rows.
+ * matching dominant accent color, live progress bar, and playback control rows.
  */
 function buildNowPlayingPayload(queue, song) {
-  const loopLabel = queue.repeatMode === 1 ? 'Track' : queue.repeatMode === 2 ? 'Queue' : 'Off';
-  const statusIcon = queue.paused ? '⏸️' : '▶️';
   const currentFormatted = queue.formattedCurrentTime || '00:00';
   const totalFormatted = song.formattedDuration || '∞';
   const songTitle = song.name ? String(song.name).slice(0, 140) : 'Unknown Track';
   const songUrl = song.url || 'https://discord.com';
   const uploader = song.uploader?.name ? String(song.uploader.name).slice(0, 60) : 'Peace✘ Music';
   const userTag = song.user?.id ? `<@${song.user.id}>` : (song.user?.username || 'Unknown');
-  const filterNames = Array.isArray(queue.filters?.names) && queue.filters.names.length
-    ? queue.filters.names.join(', ')
-    : 'None';
 
   const bar = buildProgressBar(queue.currentTime || 0, song.duration || 0, 14);
   const thumbUrl =
-    song.thumbnail ||
+    normalizeArtworkUrl(song.thumbnail || song.metadata?.thumbnail) ||
     queue.client?.user?.displayAvatarURL?.({ extension: 'png', size: 256 }) ||
     'https://cdn.discordapp.com/embed/avatars/0.png';
 
+  const accentColor =
+    typeof song._accentColor === 'number'
+      ? song._accentColor
+      : (queue.paused ? 0x5865f2 : 0x1db954);
+
   const container = new ContainerBuilder()
-    .setAccentColor(queue.paused ? 0x5865f2 : 0xc87a28)
+    .setAccentColor(accentColor)
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent(
             [
-              `-# ${statusIcon} NOW PLAYING • Peace✘ Music`,
+              '-# NOW PLAYING • Peace✘ Music <a:Logo_Ani_Spotify:1587573080665100439>',
               `### [${songTitle}](${songUrl})`,
               `**${uploader}** • Requested by ${userTag}`,
             ].join('\n')
@@ -214,12 +274,7 @@ function buildNowPlayingPayload(queue, song) {
         .setThumbnailAccessory(new ThumbnailBuilder().setURL(thumbUrl))
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        [
-          `\`${currentFormatted}\` ${bar} \`${totalFormatted}\``,
-          `🔊 **${queue.volume ?? 50}%**  •  🔁 **${loopLabel}**  •  🎛️ **Filter:** ${filterNames}`,
-        ].join('\n')
-      )
+      new TextDisplayBuilder().setContent(`\`${currentFormatted}\` ${bar} \`${totalFormatted}\``)
     )
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
 
@@ -602,6 +657,18 @@ function initMusic(client) {
         queue._nowPlayingMessage = null;
         prevMsg.delete().catch(() => {});
       }
+
+      // Enrich missing SoundCloud artwork with uploader avatar and extract dominant album color
+      if (!song.thumbnail && song.source === 'soundcloud' && scPlugin?.soundcloud?.tracks?.get && song.url) {
+        const scTrack = await scPlugin.soundcloud.tracks.get(song.url).catch(() => null);
+        const art = scTrack?.artwork_url || scTrack?.user?.avatar_url || null;
+        if (art) song.thumbnail = normalizeArtworkUrl(art);
+      }
+      const artUrl = normalizeArtworkUrl(song.thumbnail || song.metadata?.thumbnail);
+      if (artUrl && typeof song._accentColor !== 'number') {
+        song._accentColor = await extractDominantColor(artUrl);
+      }
+
       const payload = buildNowPlayingPayload(queue, song);
       const msg = await queue.textChannel?.send(payload);
       queue._nowPlayingMessage = msg;

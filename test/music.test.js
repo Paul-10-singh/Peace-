@@ -289,6 +289,7 @@ describe('Music System & Interactive Button Controls', () => {
           duration: 180,
           uploader: { name: 'Hidden Jewels' },
           user: { id: '999' },
+          _accentColor: 0xab4512,
         },
       ],
       filters: { names: ['bassboost'] },
@@ -298,19 +299,22 @@ describe('Music System & Interactive Button Controls', () => {
     expect(payload.flags & MessageFlags.IsComponentsV2).toBeTruthy();
 
     const json = payload.components[0].toJSON();
+    expect(json.accent_color).toBe(0xab4512);
     const section = json.components.find((c) => c.type === ComponentType.Section);
     expect(section).toBeDefined();
     expect(section.accessory.type).toBe(ComponentType.Thumbnail);
-    expect(section.accessory.media.url).toBe('https://i1.sndcdn.com/artworks-123-large.jpg');
+    expect(section.accessory.media.url).toBe('https://i1.sndcdn.com/artworks-123-t500x500.jpg');
 
     const allText = [
       ...section.components.map((c) => c.content),
       ...json.components.filter((c) => c.type === ComponentType.TextDisplay).map((c) => c.content),
     ].join('\n');
+    expect(allText).toContain('NOW PLAYING • Peace✘ Music <a:Logo_Ani_Spotify:1587573080665100439>');
     expect(allText).toContain('Sunday Morning');
     expect(allText).toContain('Hidden Jewels');
-    expect(allText).toContain('70%');
     expect(allText).toContain('🔘');
+    expect(allText).not.toContain('▶️');
+    expect(allText).not.toContain('Filter:');
     expect(allText).not.toContain(':play:');
     expect(allText).not.toContain(':volumeup:');
   });
