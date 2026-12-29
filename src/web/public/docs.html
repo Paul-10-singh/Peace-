@@ -880,6 +880,45 @@
         `,
       },
       {
+        id: 'tickets',
+        group: 'Server Automation',
+        icon: '🎫',
+        title: 'Ticket System & Transcripts',
+        lead: 'Components V2 Ticket Panel with per-server custom categories, direct ticket opening, and Discord dark-theme HTML transcripts.',
+        html: `
+          <h2 id="ticket-setup">Quick Setup &amp; Custom Categories</h2>
+          <p>Every server can customize its own ticket categories, staff role, help channel, rules link, optional top banner, and ticket ID prefix.</p>
+          <div class="cmd-box"><span>/ticket setup role:@TicketStaff help_channel:#help</span><button class="copy-btn" onclick="copyCmd('/ticket setup role:@TicketStaff help_channel:#help')">Copy</button></div>
+          <div class="cmd-box"><span>/ticket categories</span><button class="copy-btn" onclick="copyCmd('/ticket categories')">Copy</button></div>
+          <div class="cmd-box"><span>/ticket setlog channel:#saved-transcripts</span><button class="copy-btn" onclick="copyCmd('/ticket setlog channel:#saved-transcripts')">Copy</button></div>
+          <div class="cmd-box"><span>/ticket panel channel:#support-tickets</span><button class="copy-btn" onclick="copyCmd('/ticket panel channel:#support-tickets')">Copy</button></div>
+
+          <h2 id="ticket-features">Key Features</h2>
+          <ul>
+            <li><strong>Custom Categories Manager:</strong> Default categories (<code class="inline">General Support</code>, <code class="inline">Report / Scam</code>, <code class="inline">Guild Joining</code>, <code class="inline">Partnership</code>) work out of the box, or add/remove your own via <code class="inline">/ticket categories</code>.</li>
+            <li><strong>Conditional Top Banner:</strong> Set a banner URL in <code class="inline">/ticket setup</code> to display it at the top of the panel card, or leave it unset for a clean compact card with zero blank space.</li>
+            <li><strong>Instant Ticket Creation:</strong> Selecting a category opens a private channel immediately with <strong>Claim</strong>, <strong>Save Transcript</strong>, and <strong>Close Ticket</strong> buttons.</li>
+            <li><strong>Discord Dark-Theme Transcripts:</strong> Closing or running <code class="inline">/ticket transcript</code> archives a full Discord-themed <code class="inline">.html</code> transcript (with role colors, mentions, embeds, and attachments) into your log channel.</li>
+          </ul>
+        `,
+      },
+      {
+        id: 'music',
+        group: 'Server Automation',
+        icon: '🎵',
+        title: 'Spotify Music UI & 24/7 VC',
+        lead: 'Spotify-style Components V2 Now Playing card with album art thumbnail, live progress bar, audio filters, and 24/7 voice stability.',
+        html: `
+          <h2 id="music-player">Now Playing Interface</h2>
+          <ul>
+            <li><strong>Spotify-Style Components V2 Card:</strong> Displays album art thumbnail, clickable track title, artist, requester, live progress bar (<code class="inline">01:15 ▬▬▬🔘▬▬▬▬▬ 04:45</code>), volume, loop mode, and active audio filter inside one unified card.</li>
+            <li><strong>Resilient Streaming Engine:</strong> Automatically falls back to SoundCloud progressive/proxied streams when YouTube player deciphering is unavailable.</li>
+            <li><strong>24/7 Voice Support:</strong> Pair with <code class="inline">/vc247</code> to keep Peace✘ connected cleanly without duplicate voice session conflicts.</li>
+          </ul>
+          <div class="cmd-box"><span>/play query:Harleys In Hawaii</span><button class="copy-btn" onclick="copyCmd('/play query:Harleys In Hawaii')">Copy</button></div>
+        `,
+      },
+      {
         id: 'commands',
         group: 'Command Reference',
         icon: '⌨️',
