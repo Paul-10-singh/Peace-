@@ -33,9 +33,10 @@ async function connectToVoice(guild, channelId) {
   const channel = guild.channels.cache.get(channelId);
   if (!channel) return false;
 
-  // Already connected to the target channel.
-  if (me.voice?.channelId === channel.id) {
-    await me.voice.setSelfDeaf(true).catch(() => {});
+  // Already connected to the target channel via DisTube or @discordjs/voice.
+  const existingDtVoice = guild.client?.distube?.voices?.get(guild.id);
+  if (me.voice?.channelId === channel.id && (!guild.client?.distube || existingDtVoice?.connection?.state?.status === VoiceConnectionStatus.Ready)) {
+    try { existingDtVoice?.setSelfDeaf?.(true); } catch {}
     return true;
   }
 
@@ -43,11 +44,14 @@ async function connectToVoice(guild, channelId) {
   const client = guild.client;
   if (client?.distube?.voices) {
     try {
-      await client.distube.voices.join(channel);
-      await me.voice.setSelfDeaf(true).catch(() => {});
+      const dtVoice = await client.distube.voices.join(channel);
+      try { dtVoice?.setSelfDeaf?.(true); } catch {}
       return true;
     } catch (distubeErr) {
       console.warn(`[PeaceX] [voice247] DisTube voice join failed, falling back to @discordjs/voice: ${distubeErr.message}`);
+      try {
+        if (client.distube.voices.has(guild.id)) client.distube.voices.leave(guild.id);
+      } catch {}
     }
   }
 
@@ -57,7 +61,6 @@ async function connectToVoice(guild, channelId) {
   if (connection && connection.state?.status === VoiceConnectionStatus.Ready) {
     try {
       await me.voice.setChannel(channel.id, '24/7 mode');
-      await me.voice.setSelfDeaf(true).catch(() => {});
       return true;
     } catch (err) {
       try { connection.destroy(); } catch {}
