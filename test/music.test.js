@@ -57,15 +57,15 @@ describe('Music System & Interactive Button Controls', () => {
     };
 
     const rows = buildMusicButtons(mockQueue);
-    expect(rows.length).toBe(3);
+    expect(rows.length).toBe(2);
 
     // Row 1: Filter StringSelectMenu
     expect(rows[0].components[0].data.custom_id).toBe('music_filter_select');
     expect(rows[0].components[0].data.placeholder).toBe('Reset filters');
 
-    // Row 2: 4 clean control buttons (Loop, Pause/Resume, Skip, ✘ Stop)
+    // Row 2: 4 clean buttons (Pause/Resume, Skip, ✘ Stop, ••• More)
     const row2Buttons = rows[1].components.map((c) => c.data.custom_id);
-    expect(row2Buttons).toEqual(['music_loop', 'music_pause_resume', 'music_skip', 'music_stop']);
+    expect(row2Buttons).toEqual(['music_pause_resume', 'music_skip', 'music_stop', 'music_more_menu']);
 
     // Verify Stop button has ✘ label only (no emoji) and Danger style
     const stopBtn = rows[1].components.find((c) => c.data.custom_id === 'music_stop');
@@ -73,17 +73,17 @@ describe('Music System & Interactive Button Controls', () => {
     expect(stopBtn.data.emoji).toBeUndefined();
     expect(stopBtn.data.style).toBe(4); // ButtonStyle.Danger
 
-    // Verify all other control buttons use Secondary style (no background color) and emojis only
-    const otherButtons = rows[1].components.filter((c) => c.data.custom_id !== 'music_stop');
-    for (const btn of otherButtons) {
+    const moreBtn = rows[1].components.find((c) => c.data.custom_id === 'music_more_menu');
+    expect(moreBtn.data.label).toBe('•••');
+    expect(moreBtn.data.style).toBe(2); // ButtonStyle.Secondary
+
+    // Verify Pause and Skip use Secondary style (no background color) and emojis only
+    const emojiButtons = rows[1].components.filter((c) => c.data.custom_id === 'music_pause_resume' || c.data.custom_id === 'music_skip');
+    for (const btn of emojiButtons) {
       expect(btn.data.label).toBeUndefined();
       expect(btn.data.emoji).toBeDefined();
       expect(btn.data.style).toBe(2); // ButtonStyle.Secondary
     }
-
-    // Row 3: ••• More options button
-    expect(rows[2].components[0].data.custom_id).toBe('music_more_menu');
-    expect(rows[2].components[0].data.label).toBe('•••');
   });
 
   it('builds now playing embed with track metadata and status', () => {

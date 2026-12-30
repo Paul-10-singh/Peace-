@@ -91,8 +91,6 @@ function getDisTube() {
 
 function buildMusicButtons(queue) {
   const isPaused = queue.paused;
-  const loopMode = queue.repeatMode; // 0 = off, 1 = song, 2 = queue
-  const loopEmoji = loopMode === 1 ? E.loop : loopMode === 2 ? E.Repeat : E.loop;
   const activeFilters = Array.isArray(queue.filters?.names) && queue.filters.names.length
     ? queue.filters.names.join(', ')
     : null;
@@ -116,10 +114,6 @@ function buildMusicButtons(queue) {
 
   const controlsRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId('music_loop')
-      .setEmoji(loopEmoji)
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
       .setCustomId('music_pause_resume')
       .setEmoji(isPaused ? E.play : E.pause)
       .setStyle(ButtonStyle.Secondary),
@@ -130,17 +124,14 @@ function buildMusicButtons(queue) {
     new ButtonBuilder()
       .setCustomId('music_stop')
       .setLabel('✘')
-      .setStyle(ButtonStyle.Danger)
-  );
-
-  const moreRow = new ActionRowBuilder().addComponents(
+      .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId('music_more_menu')
       .setLabel('•••')
       .setStyle(ButtonStyle.Secondary)
   );
 
-  return [filterRow, controlsRow, moreRow];
+  return [filterRow, controlsRow];
 }
 
 function buildNowPlayingEmbed(queue, song) {
@@ -1103,6 +1094,7 @@ async function handleMusicButton(interaction, client) {
               { label: 'Like track', description: 'Save the current track to your liked songs', value: 'like', emoji: '🤍' },
               { label: 'Volume', description: 'Set playback volume', value: 'volume', emoji: '🔊' },
               { label: 'Seek', description: 'Jump to a position in the track', value: 'seek', emoji: '🎚️' },
+              { label: 'Loop', description: 'Cycle loop mode (Off / Track / Queue)', value: 'loop', emoji: '🔁' },
               { label: 'Autoplay', description: 'Keep music going when the queue ends', value: 'autoplay', emoji: '♾️' },
             ])
         );
@@ -1183,6 +1175,14 @@ async function handleMusicButton(interaction, client) {
               )
             );
           await interaction.showModal(modal);
+          break;
+        }
+        if (choice === 'loop') {
+          const next = (queue.repeatMode + 1) % 3;
+          queue.setRepeatMode(next);
+          const modeName = next === 1 ? 'Track Repeat' : next === 2 ? 'Queue Repeat' : 'Off';
+          await interaction.reply({ content: `🔁 Loop mode set to: **${modeName}**`, flags: MessageFlags.Ephemeral });
+          refreshNowPlayingMessage(queue);
           break;
         }
         if (choice === 'autoplay') {
