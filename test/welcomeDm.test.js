@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { MessageFlags, ComponentType } from 'discord.js';
 const {
   resolveGuildLinks,
   formatDmText,
@@ -78,6 +79,21 @@ describe('Multi-Server Dynamic Welcome DM System', () => {
     expect(links.serverUrl).toBe('https://discord.gg/serverb');
   });
 
+  const extractContainerText = (payload) => {
+    const json = payload.components[0].toJSON();
+    const parts = [];
+    for (const c of json.components) {
+      if (c.type === ComponentType.TextDisplay) parts.push(c.content);
+      if (c.type === ComponentType.Section) {
+        for (const sc of c.components) if (sc.content) parts.push(sc.content);
+      }
+      if (c.type === ComponentType.ActionRow) {
+        for (const b of c.components) if (b.url) parts.push(b.url);
+      }
+    }
+    return parts.join('\n');
+  };
+
   it('buildWelcomeDMPayload produces Server B specific details for Server B', () => {
     const payload = buildWelcomeDMPayload({
       guild: mockGuildB,
@@ -86,12 +102,13 @@ describe('Multi-Server Dynamic Welcome DM System', () => {
     });
 
     expect(payload).toBeDefined();
-    const embed = payload.embeds[0].data;
-    expect(embed.description).toContain('Server B Gaming');
-    expect(embed.description).toContain('https://discord.com/channels/999111222333444555/ch_rules_b');
-    expect(embed.description).toContain('https://discord.com/channels/999111222333444555/ch_chat_b');
-    expect(embed.description).not.toContain('TNC Official');
-    expect(embed.description).not.toContain('1340379968571576341');
+    expect(payload.flags & MessageFlags.IsComponentsV2).toBeTruthy();
+    const allText = extractContainerText(payload);
+    expect(allText).toContain('Server B Gaming');
+    expect(allText).toContain('https://discord.com/channels/999111222333444555/ch_rules_b');
+    expect(allText).toContain('https://discord.com/channels/999111222333444555/ch_chat_b');
+    expect(allText).not.toContain('TNC Official');
+    expect(allText).not.toContain('1340379968571576341');
   });
 
   it('buildWelcomeDMPayload preserves TNC aesthetic for TNC with dynamic links', () => {
@@ -102,11 +119,12 @@ describe('Multi-Server Dynamic Welcome DM System', () => {
     });
 
     expect(payload).toBeDefined();
-    const embed = payload.embeds[0].data;
-    expect(embed.description).toContain('TNC Official');
-    expect(embed.description).toContain('1341663035017793647');
-    expect(embed.description).toContain('1501972344179261611');
-    expect(embed.description).toContain('1551092438460801064');
+    expect(payload.flags & MessageFlags.IsComponentsV2).toBeTruthy();
+    const allText = extractContainerText(payload);
+    expect(allText).toContain('TNC Official');
+    expect(allText).toContain('1341663035017793647');
+    expect(allText).toContain('1501972344179261611');
+    expect(allText).toContain('1551092438460801064');
   });
 
   it('formatDmText correctly substitutes all placeholders in custom descriptions', () => {
@@ -151,9 +169,9 @@ describe('Multi-Server Dynamic Welcome DM System', () => {
       config: customConfig,
     });
 
-    const embed = payload.embeds[0].data;
-    expect(embed.description).toContain('✨ Welcome <@1202689641757806602> to our cozy place Server B Gaming!');
-    expect(embed.description).toContain('https://discord.com/channels/999111222333444555/ch_rules_b');
+    const allText = extractContainerText(payload);
+    expect(allText).toContain('✨ Welcome <@1202689641757806602> to our cozy place Server B Gaming!');
+    expect(allText).toContain('https://discord.com/channels/999111222333444555/ch_rules_b');
   });
 
   it('buildWelcomeDMPayload returns null if dmEnabled is false', () => {

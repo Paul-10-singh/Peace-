@@ -22,6 +22,8 @@ const {
   TextInputStyle,
   ContainerBuilder,
   SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
   TextDisplayBuilder,
   ThumbnailBuilder,
   MessageFlags,
@@ -146,56 +148,68 @@ function buildWelcomeDMPayload({ guild, member, config = {} }) {
   const links = resolveGuildLinks(guild, config);
   const user = member?.user || member || {};
   const userId = member?.id || user.id || 'user';
+  const displayName = member?.displayName || user.globalName || user.username || `<@${userId}>`;
   const serverName = guild?.name || 'Server';
+  const memberCount = guild?.memberCount || 1;
 
-  let description = '';
-
+  let bodyText = '';
   if (config.customDmText) {
-    description = formatDmText(config.customDmText, { guild, member, links });
+    bodyText = formatDmText(config.customDmText, { guild, member, links });
   } else if (guild?.id === '1340379968571576341') {
-    // TNC Official default aesthetic layout with dynamic channel URLs
-    description = [
-      '_ _',
-      `⠀⠀   𓈒  <a:nature:1552099429362962452> 𓂃  /[** TNC Official__   __**](${links.serverUrl})   ﹑   \` 🤍 \`⠀⠀⠀`,
-      '-# _ _⠀     ⠀𐔌  ᗢ⠀⠀ch__ill__ & v*c*⠀𖦹⠀**social**⠀﹒﹢   ꒱꒱',
-      '-# _ _    ⠀ ⠀     ⠀ꕀ⠀⠀__anime__⠀join__**2**__create **!**',
-      '-# _ _ ✦﹒﹢⠀⠀de__v__⠀⸝⸝⠀**events**⠀⸝⸝ ⠀<a:gaming:1552099352158150706> g*aming*⠀<a:music:1550504904521678848>',
-      `-# _ _ [** rules__   __**](${links.rulesUrl})  [** chat__   __**](${links.chatUrl})  [** support__   __**](${links.supportUrl})`,
-      '-# _ _ ',
-      '-#          <a:LIKEBUTTON:1550504896745181234> Welcome to TNC™',
-      '-#         `hope you enjoy your stay !`',
-      '-# _ _                    𝝑ৎ',
+    bodyText = [
+      `> <a:nature:1552099429362962452> Thanks for joining **TNC Official**!`,
+      `> <a:gaming:1552099352158150706> Chill, VC, Anime, Events & Gaming.`,
+      `> <a:LIKEBUTTON:1550504896745181234> Hope you enjoy your stay in **TNC™**!`,
     ].join('\n');
   } else {
-    // Universal sleek aesthetic template for any server (Server B, C, D...)
-    description = [
-      '_ _',
-      `⠀⠀   𓈒  ✨  𓂃  /[** ${serverName}__   __**](${links.serverUrl})   ﹑   \` 🤍 \`⠀⠀⠀`,
-      `- # _ _⠀     ⠀𐔌  ᗢ⠀⠀Welcome to our community <@${userId}> !`,
-      `- # _ _ [** rules__   __**](${links.rulesUrl})  [** chat__   __**](${links.chatUrl})  [** support__   __**](${links.supportUrl})`,
-      '- # _ _ ',
-      `- #          🤍 Welcome to ${serverName}™`,
-      '- #         `hope you enjoy your stay !`',
-      '- # _ _                    𝝑ৎ',
+    bodyText = [
+      `> 🦋 Thanks for joining **${serverName}**!`,
+      `> 🦋 You are member **#${memberCount}** in our community.`,
+      `> 🦋 Check out Rules, Chat & Support below!`,
     ].join('\n');
   }
 
-  const embed = new EmbedBuilder()
-    .setColor(0xFFFFFF)
-    .setDescription(description);
-
   const thumb =
-    typeof user.displayAvatarURL === 'function'
-      ? user.displayAvatarURL({ dynamic: true, size: 256 })
-      : typeof guild?.iconURL === 'function'
-        ? guild.iconURL({ dynamic: true, size: 256 })
-        : null;
+    (typeof guild?.iconURL === 'function' ? guild.iconURL({ dynamic: true, size: 256 }) : null) ||
+    (typeof user.displayAvatarURL === 'function' ? user.displayAvatarURL({ dynamic: true, size: 256 }) : null) ||
+    'https://cdn.discordapp.com/embed/avatars/0.png';
 
-  if (thumb) {
-    embed.setThumbnail(thumb);
+  const container = new ContainerBuilder()
+    .setAccentColor(0x2b2d31)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`🦋 **Hey ${displayName}, Welcome to ${serverName}!**`)
+    )
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(bodyText))
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(thumb))
+    );
+
+  const linkButtons = [];
+  if (/^https?:\/\//i.test(links.rulesUrl)) {
+    linkButtons.push(new ButtonBuilder().setLabel('Server Rules').setStyle(ButtonStyle.Link).setURL(links.rulesUrl));
+  }
+  if (/^https?:\/\//i.test(links.chatUrl)) {
+    linkButtons.push(new ButtonBuilder().setLabel('General Chat').setStyle(ButtonStyle.Link).setURL(links.chatUrl));
+  }
+  if (/^https?:\/\//i.test(links.supportUrl)) {
+    linkButtons.push(new ButtonBuilder().setLabel('Support').setStyle(ButtonStyle.Link).setURL(links.supportUrl));
+  }
+  if (linkButtons.length) {
+    container.addActionRowComponents(new ActionRowBuilder().addComponents(...linkButtons));
   }
 
-  return { embeds: [embed] };
+  container
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# Peace✘ ᴾᴿᴼ • ${serverName} • Welcome & Community`)
+    );
+
+  return {
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
+  };
 }
 
 /**
