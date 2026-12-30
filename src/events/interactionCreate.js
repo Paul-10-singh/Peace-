@@ -330,6 +330,11 @@ module.exports = {
         await handleTicketCategoryInteraction(interaction);
         return;
       }
+      if (interaction.customId.startsWith('music_modal:')) {
+        const { handleMusicModal } = require('../music/player');
+        await handleMusicModal(interaction, client);
+        return;
+      }
       if (interaction.customId.startsWith('tempvc:modal:')) {
         const { handleModal } = require('../utils/tempvcPanel');
         await handleModal(interaction).catch(() => {});

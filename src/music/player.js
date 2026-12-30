@@ -58,12 +58,15 @@ const {
   ContainerBuilder,
   EmbedBuilder,
   MessageFlags,
+  ModalBuilder,
   PermissionFlagsBits,
   SectionBuilder,
   SeparatorBuilder,
   SeparatorSpacingSize,
   StringSelectMenuBuilder,
   TextDisplayBuilder,
+  TextInputBuilder,
+  TextInputStyle,
   ThumbnailBuilder,
 } = require('discord.js');
 const ffmpeg = require('ffmpeg-static');
@@ -90,8 +93,32 @@ function buildMusicButtons(queue) {
   const isPaused = queue.paused;
   const loopMode = queue.repeatMode; // 0 = off, 1 = song, 2 = queue
   const loopEmoji = loopMode === 1 ? E.loop : loopMode === 2 ? E.Repeat : E.loop;
+  const activeFilters = Array.isArray(queue.filters?.names) && queue.filters.names.length
+    ? queue.filters.names.join(', ')
+    : null;
 
-  const row1 = new ActionRowBuilder().addComponents(
+  const filterRow = new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('music_filter_select')
+      .setPlaceholder(activeFilters ? `Filter: ${activeFilters}` : 'Reset filters')
+      .addOptions([
+        { label: 'Reset filters', value: 'off', emoji: E.Autoplay },
+        { label: 'BassBoost', value: 'bassboost', emoji: E.volumeup },
+        { label: '8D Audio', value: '8d', emoji: '🌀' },
+        { label: 'Nightcore', value: 'nightcore', emoji: E.nightmode },
+        { label: 'Vaporwave', value: 'vaporwave', emoji: E.sparkles },
+        { label: 'Karaoke', value: 'karaoke', emoji: '🎤' },
+        { label: 'Tremolo', value: 'tremolo', emoji: '〰️' },
+        { label: 'Vibrato', value: 'vibrato', emoji: E.music },
+        { label: 'Surround', value: 'surround', emoji: E.volumeup },
+      ])
+  );
+
+  const controlsRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('music_loop')
+      .setEmoji(loopEmoji)
+      .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId('music_pause_resume')
       .setEmoji(isPaused ? E.play : E.pause)
@@ -103,14 +130,17 @@ function buildMusicButtons(queue) {
     new ButtonBuilder()
       .setCustomId('music_stop')
       .setLabel('✘')
-      .setStyle(ButtonStyle.Danger),
+      .setStyle(ButtonStyle.Danger)
+  );
+
+  const moreRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId('music_loop')
-      .setEmoji(loopEmoji)
+      .setCustomId('music_more_menu')
+      .setLabel('•••')
       .setStyle(ButtonStyle.Secondary)
   );
 
-  return [row1];
+  return [filterRow, controlsRow, moreRow];
 }
 
 function buildNowPlayingEmbed(queue, song) {
@@ -1060,6 +1090,171 @@ async function handleMusicButton(interaction, client) {
         break;
       }
 
+      case 'music_more_menu': {
+        const moreMenu = new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId('music_more_select')
+            .setPlaceholder('Choose a music or player option...')
+            .addOptions([
+              { label: 'Queue', description: 'View upcoming songs', value: 'queue', emoji: '🏠' },
+              { label: 'Add a song', description: 'Add a track by name or link', value: 'add_song', emoji: '➕' },
+              { label: 'Search', description: 'Find tracks to add', value: 'search', emoji: '🔍' },
+              { label: 'Lyrics', description: 'Show lyrics for the current track', value: 'lyrics', emoji: '🎵' },
+              { label: 'Like track', description: 'Save the current track to your liked songs', value: 'like', emoji: '🤍' },
+              { label: 'Volume', description: 'Set playback volume', value: 'volume', emoji: '🔊' },
+              { label: 'Seek', description: 'Jump to a position in the track', value: 'seek', emoji: '🎚️' },
+              { label: 'Autoplay', description: 'Keep music going when the queue ends', value: 'autoplay', emoji: '♾️' },
+            ])
+        );
+        await interaction.reply({
+          components: [moreMenu],
+          flags: MessageFlags.Ephemeral,
+        });
+        break;
+      }
+
+      case 'music_more_select': {
+        const choice = interaction.values?.[0];
+        if (choice === 'queue') {
+          const songs = queue.songs;
+          const current = songs[0];
+          const upcoming = songs.slice(1, 10);
+          const currentReq = current.user ? `<@${current.user.id}>` : 'Unknown';
+          const currentLine = `-# ${E.dot} 1: ${(current.name || 'Unknown Track').slice(0, 30)} | ${currentReq} ${current.formattedDuration} ${E.yes}`;
+          const upcomingLines = upcoming.map((t, i) => {
+            const req = t.user ? `<@${t.user.id}>` : 'Unknown';
+            return `-# ${E.dot} ${i + 2}: ${(t.name || 'Unknown Track').slice(0, 30)} | ${req} ${t.formattedDuration}`;
+          });
+          const extra = songs.length > 10 ? `\n...and **${songs.length - 10}** more track(s)` : '';
+          const queueEmbed = new EmbedBuilder()
+            .setColor(0x353535)
+            .setAuthor({ name: 'Queue For Current Player', iconURL: interaction.client.user.displayAvatarURL() })
+            .setDescription([currentLine, ...upcomingLines].join('\n') + extra)
+            .setFooter({ text: `Total: ${songs.length} tracks ┆ ${queue.formattedDuration}` });
+          await interaction.reply({ embeds: [queueEmbed], flags: MessageFlags.Ephemeral });
+          break;
+        }
+        if (choice === 'add_song' || choice === 'search') {
+          const modal = new ModalBuilder()
+            .setCustomId(`music_modal:${choice}`)
+            .setTitle(choice === 'add_song' ? 'Add a Song' : 'Search Tracks')
+            .addComponents(
+              new ActionRowBuilder().addComponents(
+                new TextInputBuilder()
+                  .setCustomId('music_query')
+                  .setLabel('Song name or URL')
+                  .setPlaceholder('e.g. Harleys In Hawaii or YouTube/Spotify link')
+                  .setStyle(TextInputStyle.Short)
+                  .setRequired(true)
+              )
+            );
+          await interaction.showModal(modal);
+          break;
+        }
+        if (choice === 'volume') {
+          const modal = new ModalBuilder()
+            .setCustomId('music_modal:volume')
+            .setTitle('Set Playback Volume')
+            .addComponents(
+              new ActionRowBuilder().addComponents(
+                new TextInputBuilder()
+                  .setCustomId('music_volume')
+                  .setLabel('Volume (0 - 100)')
+                  .setValue(String(queue.volume ?? 50))
+                  .setStyle(TextInputStyle.Short)
+                  .setRequired(true)
+              )
+            );
+          await interaction.showModal(modal);
+          break;
+        }
+        if (choice === 'seek') {
+          const modal = new ModalBuilder()
+            .setCustomId('music_modal:seek')
+            .setTitle('Seek Track Position')
+            .addComponents(
+              new ActionRowBuilder().addComponents(
+                new TextInputBuilder()
+                  .setCustomId('music_seek')
+                  .setLabel('Timestamp (e.g. 1:30 or 90)')
+                  .setPlaceholder('0:45')
+                  .setStyle(TextInputStyle.Short)
+                  .setRequired(true)
+              )
+            );
+          await interaction.showModal(modal);
+          break;
+        }
+        if (choice === 'autoplay') {
+          const enabled = queue.toggleAutoplay();
+          await interaction.reply({
+            content: `♾️ Autoplay is now **${enabled ? 'Enabled' : 'Disabled'}**.`,
+            flags: MessageFlags.Ephemeral,
+          });
+          break;
+        }
+        if (choice === 'like') {
+          const current = queue.songs[0];
+          if (!current) {
+            await interaction.reply({ content: 'No track is currently playing.', flags: MessageFlags.Ephemeral });
+            break;
+          }
+          const likedPath = path.join(__dirname, '..', '..', 'data', 'likedSongs.json');
+          let liked = {};
+          try {
+            if (fs.existsSync(likedPath)) liked = JSON.parse(fs.readFileSync(likedPath, 'utf8'));
+          } catch {}
+          const list = Array.isArray(liked[interaction.user.id]) ? liked[interaction.user.id] : [];
+          if (!list.some((s) => s.url === current.url)) {
+            list.unshift({ name: current.name, url: current.url, savedAt: Date.now() });
+            liked[interaction.user.id] = list.slice(0, 100);
+            fs.mkdirSync(path.dirname(likedPath), { recursive: true });
+            fs.writeFileSync(likedPath, JSON.stringify(liked, null, 2), 'utf8');
+          }
+          await interaction.reply({
+            content: `🤍 Saved **${current.name}** to your liked tracks (${liked[interaction.user.id].length} total).`,
+            flags: MessageFlags.Ephemeral,
+          });
+          break;
+        }
+        if (choice === 'lyrics') {
+          const current = queue.songs[0];
+          const cleanTitle = cleanSearchQuery(current?.name || '');
+          const parts = cleanTitle.split(/\s*-\s*/);
+          const artist = parts.length > 1 ? parts[0].trim() : (current?.uploader?.name || '');
+          const title = parts.length > 1 ? parts.slice(1).join(' - ').trim() : cleanTitle;
+          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+          let lyricsText = null;
+          if (artist && title) {
+            try {
+              const resp = await fetch(
+                `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`
+              );
+              if (resp.ok) {
+                const data = await resp.json();
+                if (data?.lyrics) lyricsText = String(data.lyrics).trim();
+              }
+            } catch {}
+          }
+          if (!lyricsText) {
+            await interaction.editReply({
+              embeds: [warningEmbed({ title: 'Lyrics Not Found', description: `Could not find lyrics for **${cleanTitle || 'this track'}**.` })],
+            });
+          } else {
+            await interaction.editReply({
+              embeds: [
+                new EmbedBuilder()
+                  .setColor(0x2b2d31)
+                  .setTitle(`🎵 Lyrics — ${cleanTitle.slice(0, 200)}`)
+                  .setDescription(lyricsText.slice(0, 3900)),
+              ],
+            });
+          }
+          break;
+        }
+        break;
+      }
+
       default:
         await interaction.reply({ content: 'Unknown music action.', flags: MessageFlags.Ephemeral });
     }
@@ -1070,6 +1265,63 @@ async function handleMusicButton(interaction, client) {
         content: `<a:wrong:1550504971303395430> Action failed: ${err.message}`,
         flags: MessageFlags.Ephemeral,
       }).catch(() => {});
+    }
+  }
+}
+
+async function handleMusicModal(interaction, client) {
+  const kind = interaction.customId.split(':')[1];
+  const voiceChannel = interaction.member?.voice?.channel;
+  const queue = client.distube?.getQueue(interaction.guildId);
+  if (!queue || !voiceChannel) {
+    return interaction.reply({
+      content: '<a:wrong:1550504971303395430> You must be in the active voice channel to use this.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  if (kind === 'volume') {
+    const raw = Number(interaction.fields.getTextInputValue('music_volume'));
+    if (!Number.isFinite(raw) || raw < 0 || raw > 100) {
+      return interaction.reply({ content: 'Please enter a volume between 0 and 100.', flags: MessageFlags.Ephemeral });
+    }
+    const vol = Math.round(raw);
+    queue.setVolume(vol);
+    return interaction.reply({ content: `🔊 Volume set to **${vol}%**.`, flags: MessageFlags.Ephemeral });
+  }
+
+  if (kind === 'seek') {
+    const raw = interaction.fields.getTextInputValue('music_seek').trim();
+    let seconds = 0;
+    if (/^\d+:\d{1,2}$/.test(raw)) {
+      const [m, s] = raw.split(':').map(Number);
+      seconds = m * 60 + s;
+    } else {
+      seconds = Number(raw);
+    }
+    if (!Number.isFinite(seconds) || seconds < 0) {
+      return interaction.reply({ content: 'Invalid timestamp. Try `1:30` or `90`.', flags: MessageFlags.Ephemeral });
+    }
+    await queue.seek(seconds);
+    refreshNowPlayingMessage(queue);
+    return interaction.reply({ content: `🎚️ Seeked to **${raw}**.`, flags: MessageFlags.Ephemeral });
+  }
+
+  if (kind === 'add_song' || kind === 'search') {
+    const query = interaction.fields.getTextInputValue('music_query').trim();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    try {
+      const { resolved } = await playTrackWithFallback(client, voiceChannel, query, {
+        textChannel: interaction.channel,
+        member: interaction.member,
+      });
+      return interaction.editReply({
+        content: `➕ Added **${resolved?.name || query}** to the queue!`,
+      });
+    } catch (err) {
+      return interaction.editReply({
+        content: `<a:wrong:1550504971303395430> Could not add track: ${err?.message || err}`,
+      });
     }
   }
 }
@@ -1247,4 +1499,5 @@ module.exports = {
   buildFunModeButtons,
   playFunTrack,
   handleMusicButton,
+  handleMusicModal,
 };

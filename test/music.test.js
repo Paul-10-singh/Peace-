@@ -57,24 +57,33 @@ describe('Music System & Interactive Button Controls', () => {
     };
 
     const rows = buildMusicButtons(mockQueue);
-    expect(rows.length).toBe(1);
+    expect(rows.length).toBe(3);
 
-    const row1Buttons = rows[0].components.map((c) => c.data.custom_id);
-    expect(row1Buttons).toEqual(['music_pause_resume', 'music_skip', 'music_stop', 'music_loop']);
+    // Row 1: Filter StringSelectMenu
+    expect(rows[0].components[0].data.custom_id).toBe('music_filter_select');
+    expect(rows[0].components[0].data.placeholder).toBe('Reset filters');
+
+    // Row 2: 4 clean control buttons (Loop, Pause/Resume, Skip, ✘ Stop)
+    const row2Buttons = rows[1].components.map((c) => c.data.custom_id);
+    expect(row2Buttons).toEqual(['music_loop', 'music_pause_resume', 'music_skip', 'music_stop']);
 
     // Verify Stop button has ✘ label only (no emoji) and Danger style
-    const stopBtn = rows[0].components.find((c) => c.data.custom_id === 'music_stop');
+    const stopBtn = rows[1].components.find((c) => c.data.custom_id === 'music_stop');
     expect(stopBtn.data.label).toBe('✘');
     expect(stopBtn.data.emoji).toBeUndefined();
     expect(stopBtn.data.style).toBe(4); // ButtonStyle.Danger
 
-    // Verify all other buttons use Secondary style (no background color) and emojis only
-    const otherButtons = rows[0].components.filter((c) => c.data.custom_id !== 'music_stop');
+    // Verify all other control buttons use Secondary style (no background color) and emojis only
+    const otherButtons = rows[1].components.filter((c) => c.data.custom_id !== 'music_stop');
     for (const btn of otherButtons) {
       expect(btn.data.label).toBeUndefined();
       expect(btn.data.emoji).toBeDefined();
       expect(btn.data.style).toBe(2); // ButtonStyle.Secondary
     }
+
+    // Row 3: ••• More options button
+    expect(rows[2].components[0].data.custom_id).toBe('music_more_menu');
+    expect(rows[2].components[0].data.label).toBe('•••');
   });
 
   it('builds now playing embed with track metadata and status', () => {
