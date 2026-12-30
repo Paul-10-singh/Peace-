@@ -316,4 +316,20 @@ describe('Music System & Interactive Button Controls', () => {
     expect(allText).not.toContain(':play:');
     expect(allText).not.toContain(':volumeup:');
   });
+
+  it('creates 24/7 Move Here / Cancel prompt and handles Cancel cleanly', async () => {
+    const prompt = playCommand.createMovePrompt('g1', 'user-1', 'vc-target', 'vc-247', 'Harleys In Hawaii');
+    expect(prompt.components[0].components.map((b) => b.data.label)).toEqual(['Move Here', 'Cancel']);
+
+    const updateMock = vi.fn().mockResolvedValue(true);
+    await playCommand.handleMusicMoveButton(
+      {
+        customId: `music_move_cancel:${prompt.token}`,
+        user: { id: 'user-1' },
+        update: updateMock,
+      },
+      {}
+    );
+    expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ components: [] }));
+  });
 });

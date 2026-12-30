@@ -72,7 +72,7 @@ const {
 const ffmpeg = require('ffmpeg-static');
 const { BRAND, footer, successEmbed, errorEmbed, warningEmbed } = require('../utils/decorations');
 const { get: getSetting } = require('../utils/settings');
-const { destroyConnection } = require('../utils/voice247');
+const { connectToVoice, destroyConnection } = require('../utils/voice247');
 const { E } = require('../utils/emojis');
 const { hasFunAccess } = require('../utils/permissions');
 
@@ -749,6 +749,14 @@ function initMusic(client) {
       queue.textChannel?.send({
         embeds: [warningEmbed({ title: 'Queue Finished', description: 'Queue has ended. Use `/play` to play more songs!' })],
       }).catch(() => {});
+    } else if (queue.guild) {
+      const botVcId = queue.guild.members?.me?.voice?.channelId;
+      if (botVcId && botVcId !== channelId) {
+        setTimeout(() => {
+          destroyConnection(queue.guild);
+          connectToVoice(queue.guild, channelId).catch(() => {});
+        }, 1200);
+      }
     }
   });
 

@@ -176,6 +176,11 @@ module.exports = {
         await handleTrapReviveButton(interaction, client);
         return;
       }
+      if (interaction.customId.startsWith('music_move_')) {
+        const { handleMusicMoveButton } = require('../commands/music/play');
+        await handleMusicMoveButton(interaction, client);
+        return;
+      }
       if (interaction.customId.startsWith('music_')) {
         const { handleMusicButton } = require('../music/player');
         await handleMusicButton(interaction, client);
@@ -346,6 +351,11 @@ module.exports = {
       if (interaction.customId.startsWith('log_panel:')) {
         const { handleLogPanelInteraction } = require('../utils/logPanel');
         await handleLogPanelInteraction(interaction);
+        return;
+      }
+      if (interaction.customId.startsWith('music_move_')) {
+        const { handleMusicMoveButton } = require('../commands/music/play');
+        await handleMusicMoveButton(interaction, client);
         return;
       }
       if (interaction.customId.startsWith('music_')) {
