@@ -173,7 +173,7 @@ function buildProgressBar(currentSec = 0, totalSec = 0, width = 14) {
   const safeCurrent = Math.max(0, Number(currentSec) || 0);
   const ratio = safeTotal > 0 ? Math.min(1, safeCurrent / safeTotal) : 0;
   const pos = Math.min(width - 1, Math.max(0, Math.round(ratio * (width - 1))));
-  return `${'▬'.repeat(pos)}🔘${'▬'.repeat(Math.max(0, width - 1 - pos))}`;
+  return `${'━'.repeat(pos)}●${'─'.repeat(Math.max(0, width - 1 - pos))}`;
 }
 
 function normalizeArtworkUrl(url) {
@@ -279,7 +279,7 @@ function buildNowPlayingPayload(queue, song) {
     .setAccentColor(0x2b2d31)
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        '-# NOW PLAYING • Peace✘ Music <a:Logo_Ani_Spotify:1587573080665100439>'
+        '-# Peace✘ Music <a:Logo_Ani_Spotify:1587573080665100439>'
       )
     )
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
@@ -290,11 +290,13 @@ function buildNowPlayingPayload(queue, song) {
             [
               `> ### [${songTitle}](${songUrl})`,
               `> **${uploader}** • Requested by ${userTag}`,
-              `> \`${currentFormatted}\` ${bar} \`${totalFormatted}\``,
             ].join('\n')
           )
         )
         .setThumbnailAccessory(new ThumbnailBuilder().setURL(thumbUrl))
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`\`${currentFormatted}\`  ${bar}  \`${totalFormatted}\``)
     )
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
 
@@ -708,7 +710,7 @@ function initMusic(client) {
             return;
           }
           if (!queue.paused) refreshNowPlayingMessage(queue);
-        }, 12000);
+        }, 5000);
         if (typeof queue._progressTimer.unref === 'function') queue._progressTimer.unref();
       }
     } catch (err) {

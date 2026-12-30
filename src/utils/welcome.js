@@ -163,9 +163,9 @@ function buildWelcomeDMPayload({ guild, member, config = {} }) {
     ].join('\n');
   } else {
     bodyText = [
-      `> 🦋 Thanks for joining **${serverName}**!`,
-      `> 🦋 You are member **#${memberCount}** in our community.`,
-      `> 🦋 Check out Rules, Chat & Support below!`,
+      `> <a:arrow_arrow:1587898346633437235> Thanks for joining **${serverName}**!`,
+      `> <a:arrow_arrow:1587898346633437235> You are member **#${memberCount}** in our community.`,
+      `> <a:arrow_arrow:1587898346633437235> Check out Rules, Chat & Support below!`,
     ].join('\n');
   }
 
@@ -177,7 +177,7 @@ function buildWelcomeDMPayload({ guild, member, config = {} }) {
   const container = new ContainerBuilder()
     .setAccentColor(0x2b2d31)
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`🦋 **Hey ${displayName}, Welcome to ${serverName}!**`)
+      new TextDisplayBuilder().setContent(`**Hey ${displayName}, Welcome to ${serverName}!**`)
     )
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
     .addSectionComponents(
