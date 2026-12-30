@@ -275,28 +275,26 @@ function buildNowPlayingPayload(queue, song) {
     queue.client?.user?.displayAvatarURL?.({ extension: 'png', size: 256 }) ||
     'https://cdn.discordapp.com/embed/avatars/0.png';
 
-  const accentColor =
-    typeof song._accentColor === 'number'
-      ? song._accentColor
-      : (queue.paused ? 0x5865f2 : 0x1db954);
-
   const container = new ContainerBuilder()
-    .setAccentColor(accentColor)
+    .setAccentColor(0x2b2d31)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        '-# NOW PLAYING • Peace✘ Music <a:Logo_Ani_Spotify:1587573080665100439>'
+      )
+    )
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent(
             [
-              '-# NOW PLAYING • Peace✘ Music <a:Logo_Ani_Spotify:1587573080665100439>',
-              `### [${songTitle}](${songUrl})`,
-              `**${uploader}** • Requested by ${userTag}`,
+              `> ### [${songTitle}](${songUrl})`,
+              `> **${uploader}** • Requested by ${userTag}`,
+              `> \`${currentFormatted}\` ${bar} \`${totalFormatted}\``,
             ].join('\n')
           )
         )
         .setThumbnailAccessory(new ThumbnailBuilder().setURL(thumbUrl))
-    )
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`\`${currentFormatted}\` ${bar} \`${totalFormatted}\``)
     )
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
 
@@ -304,6 +302,12 @@ function buildNowPlayingPayload(queue, song) {
   for (const row of rows) {
     container.addActionRowComponents(row);
   }
+
+  container
+    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent('-# Peace✘ ᴾᴿᴼ • Music • High-Quality Stream')
+    );
 
   return {
     components: [container],

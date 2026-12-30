@@ -297,7 +297,7 @@ describe('Music System & Interactive Button Controls', () => {
     expect(payload.flags & MessageFlags.IsComponentsV2).toBeTruthy();
 
     const json = payload.components[0].toJSON();
-    expect(json.accent_color).toBe(0xab4512);
+    expect(json.accent_color).toBe(0x2b2d31);
     const section = json.components.find((c) => c.type === ComponentType.Section);
     expect(section).toBeDefined();
     expect(section.accessory.type).toBe(ComponentType.Thumbnail);
