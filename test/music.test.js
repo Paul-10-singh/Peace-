@@ -15,6 +15,12 @@ import {
 } from '../src/music/player';
 import { YouTubePlugin } from '../src/music/youtubePlugin';
 import playCommand from '../src/commands/music/play';
+const {
+  buildSearchIdentifier,
+  mapTrackToSong,
+  formatDuration,
+  LAVALINK_FILTER_PRESETS,
+} = require('../src/music/lavalink');
 import pauseCommand from '../src/commands/music/pause';
 import resumeCommand from '../src/commands/music/resume';
 import skipCommand from '../src/commands/music/skip';
@@ -332,5 +338,40 @@ describe('Music System & Interactive Button Controls', () => {
       {}
     );
     expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ components: [] }));
+  });
+
+  it('routes /play to Lavalink when ready and maps Lavalink v4 tracks cleanly', async () => {
+    expect(buildSearchIdentifier('Harleys In Hawaii')).toBe('ytmsearch:Harleys In Hawaii');
+    expect(buildSearchIdentifier('https://open.spotify.com/track/123')).toBe('https://open.spotify.com/track/123');
+    expect(formatDuration(185000)).toBe('03:05');
+    expect(LAVALINK_FILTER_PRESETS.bassboost.equalizer.length).toBeGreaterThan(0);
+
+    const mapped = mapTrackToSong(
+      {
+        encoded: 'abc123',
+        info: {
+          title: 'Idhu Varai',
+          author: 'Yuvan Shankar Raja',
+          uri: 'https://www.youtube.com/watch?v=xyz123',
+          identifier: 'xyz123',
+          sourceName: 'youtube',
+          length: 285000,
+        },
+      },
+      { id: 'u1', user: { id: 'u1' } }
+    );
+    expect(mapped.name).toBe('Idhu Varai');
+    expect(mapped.thumbnail).toBe('https://i.ytimg.com/vi/xyz123/hqdefault.jpg');
+    expect(mapped.formattedDuration).toBe('04:45');
+
+    const resolveAndPlay = vi.fn(async () => ({ resolved: mapped, source: 'lavalink' }));
+    const mockClient = {
+      distube: {
+        _lavalink: { isReady: () => true, resolveAndPlay },
+      },
+    };
+    const res = await playTrackWithFallback(mockClient, { id: 'vc1' }, 'Idhu Varai', {});
+    expect(res.source).toBe('lavalink');
+    expect(resolveAndPlay).toHaveBeenCalledTimes(1);
   });
 });

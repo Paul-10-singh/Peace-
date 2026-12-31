@@ -94,7 +94,12 @@ function destroyConnection(guild) {
   if (!guild) return;
   const client = guild.client;
 
-  // 1. Leave and unregister from DisTube voice manager
+  // 1. Leave and unregister from Shoukaku Lavalink & DisTube voice managers
+  try {
+    if (client?.shoukaku?.connections?.has(guild.id)) {
+      client.shoukaku.leaveVoiceChannel(guild.id).catch(() => {});
+    }
+  } catch {}
   try {
     if (client?.distube?.voices?.has(guild.id)) {
       client.distube.voices.leave(guild.id);

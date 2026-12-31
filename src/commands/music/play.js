@@ -91,6 +91,9 @@ async function handleMusicMoveButton(interaction, client) {
     if (existingQueue) {
       try { existingQueue.stop(); } catch {}
     }
+    if (client.shoukaku?.connections?.has(interaction.guildId)) {
+      await client.shoukaku.leaveVoiceChannel(interaction.guildId).catch(() => {});
+    }
     destroyConnection(interaction.guild);
 
     const { resolved } = await playTrackWithFallback(client, targetVc, entry.query, {

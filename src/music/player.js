@@ -75,6 +75,7 @@ const { get: getSetting } = require('../utils/settings');
 const { connectToVoice, destroyConnection } = require('../utils/voice247');
 const { E } = require('../utils/emojis');
 const { hasFunAccess } = require('../utils/permissions');
+const { createLavalinkManager } = require('./lavalink');
 
 // Set FFMPEG_PATH environment variable so DisTube always locates the bundled binary
 if (ffmpeg) {
@@ -649,8 +650,7 @@ function initMusic(client) {
 
   client.distube = distubeInstance;
 
-  // DisTube Events
-  distubeInstance.on('playSong', async (queue, song) => {
+  async function onPlaySongHandler(queue, song) {
     try {
       const isFun =
         queue._funMode ||
@@ -687,16 +687,12 @@ function initMusic(client) {
         prevMsg.delete().catch(() => {});
       }
 
-      // Prefer YouTube / Spotify artwork over SoundCloud artwork, then extract dominant accent color
+      // Prefer YouTube / Spotify artwork over SoundCloud artwork
       await resolvePreferredThumbnail(distubeInstance, song);
       if (!song.thumbnail && song.source === 'soundcloud' && scPlugin?.soundcloud?.tracks?.get && song.url) {
         const scTrack = await scPlugin.soundcloud.tracks.get(song.url).catch(() => null);
         const art = scTrack?.artwork_url || scTrack?.user?.avatar_url || null;
         if (art) song.thumbnail = normalizeArtworkUrl(art);
-      }
-      const artUrl = normalizeArtworkUrl(song.thumbnail || song.metadata?.thumbnail);
-      if (artUrl && typeof song._accentColor !== 'number') {
-        song._accentColor = await extractDominantColor(artUrl);
       }
 
       const payload = buildNowPlayingPayload(queue, song);
@@ -716,7 +712,71 @@ function initMusic(client) {
     } catch (err) {
       console.error('[PeaceX] [Music] Failed to send playSong embed:', err.message);
     }
+  }
+
+  function onFinishQueueHandler(queue) {
+    clearProgressTimer(queue);
+    if (queue._funMode) return;
+    if (queue._nowPlayingMessage) {
+      const prevMsg = queue._nowPlayingMessage;
+      queue._nowPlayingMessage = null;
+      prevMsg.delete().catch(() => {});
+    }
+    const { channelId } = getSetting(queue.id, 'vc247') || {};
+    if (!channelId) {
+      queue.textChannel?.send({
+        embeds: [warningEmbed({ title: 'Queue Finished', description: 'Queue has ended. Use `/play` to play more songs!' })],
+      }).catch(() => {});
+    } else if (queue.guild) {
+      const botVcId = queue.guild.members?.me?.voice?.channelId;
+      if (botVcId && botVcId !== channelId) {
+        setTimeout(() => {
+          destroyConnection(queue.guild);
+          connectToVoice(queue.guild, channelId).catch(() => {});
+        }, 1200);
+      }
+    }
+  }
+
+  const lavalinkManager = createLavalinkManager(client, {
+    onPlaySong: onPlaySongHandler,
+    onFinishSong: async (queue) => {
+      clearProgressTimer(queue);
+      if (queue._nowPlayingMessage) {
+        const prevMsg = queue._nowPlayingMessage;
+        queue._nowPlayingMessage = null;
+        prevMsg.delete().catch(() => {});
+      }
+    },
+    onFinish: onFinishQueueHandler,
+    onDeleteQueue: (queue) => {
+      clearProgressTimer(queue);
+      if (queue._nowPlayingMessage) {
+        const prevMsg = queue._nowPlayingMessage;
+        queue._nowPlayingMessage = null;
+        prevMsg.delete().catch(() => {});
+      }
+    },
+    onError: (err, queue) => {
+      queue?.textChannel?.send({
+        embeds: [errorEmbed({ title: 'Music Playback Error', description: `An error occurred: \`${String(err?.message || err).slice(0, 150)}\`` })],
+      }).catch(() => {});
+    },
   });
+
+  if (lavalinkManager) {
+    distubeInstance._lavalink = lavalinkManager;
+    const origGetQueue = distubeInstance.getQueue.bind(distubeInstance);
+    distubeInstance.getQueue = (guildOrId) => {
+      const gid = typeof guildOrId === 'string' ? guildOrId : (guildOrId?.id || guildOrId?.guild?.id);
+      const llQueue = gid ? lavalinkManager.getQueue(gid) : null;
+      if (llQueue && !llQueue.stopped) return llQueue;
+      return origGetQueue(guildOrId);
+    };
+  }
+
+  // DisTube Events
+  distubeInstance.on('playSong', onPlaySongHandler);
 
   const ffmpegLogs = new Map();
 
@@ -742,29 +802,7 @@ function initMusic(client) {
   distubeInstance.on('addSong', () => {});
   distubeInstance.on('addList', () => {});
 
-  distubeInstance.on('finish', (queue) => {
-    clearProgressTimer(queue);
-    if (queue._funMode) return;
-    if (queue._nowPlayingMessage) {
-      const prevMsg = queue._nowPlayingMessage;
-      queue._nowPlayingMessage = null;
-      prevMsg.delete().catch(() => {});
-    }
-    const { channelId } = getSetting(queue.id, 'vc247') || {};
-    if (!channelId) {
-      queue.textChannel?.send({
-        embeds: [warningEmbed({ title: 'Queue Finished', description: 'Queue has ended. Use `/play` to play more songs!' })],
-      }).catch(() => {});
-    } else if (queue.guild) {
-      const botVcId = queue.guild.members?.me?.voice?.channelId;
-      if (botVcId && botVcId !== channelId) {
-        setTimeout(() => {
-          destroyConnection(queue.guild);
-          connectToVoice(queue.guild, channelId).catch(() => {});
-        }, 1200);
-      }
-    }
-  });
+  distubeInstance.on('finish', onFinishQueueHandler);
 
   distubeInstance.on('deleteQueue', (queue) => {
     clearProgressTimer(queue);
@@ -1441,6 +1479,11 @@ async function playFunTrack(interaction, client, trackNumber) {
 async function playTrackWithFallback(client, voiceChannel, query, { textChannel, member } = {}) {
   const distube = client?.distube || distubeInstance;
   if (!distube) throw new Error('Music engine is not initialized');
+
+  // Primary: Lavalink v4 (Shoukaku) when configured and connected
+  if (distube._lavalink?.isReady?.()) {
+    return distube._lavalink.resolveAndPlay(voiceChannel, query, { textChannel, member });
+  }
 
   let resolved = null;
   try {
