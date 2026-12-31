@@ -174,7 +174,7 @@ function buildProgressBar(currentSec = 0, totalSec = 0, width = 14) {
   const safeCurrent = Math.max(0, Number(currentSec) || 0);
   const ratio = safeTotal > 0 ? Math.min(1, safeCurrent / safeTotal) : 0;
   const pos = Math.min(width - 1, Math.max(0, Math.round(ratio * (width - 1))));
-  return `${'━'.repeat(pos)}●${'─'.repeat(Math.max(0, width - 1 - pos))}`;
+  return `${'━'.repeat(pos)}♫${'┈'.repeat(Math.max(0, width - 1 - pos))}`;
 }
 
 function normalizeArtworkUrl(url) {

@@ -275,8 +275,8 @@ describe('Music System & Interactive Button Controls', () => {
   });
 
   it('builds Spotify-style Components V2 Now Playing card with progress bar and thumbnail', () => {
-    expect(buildProgressBar(0, 200, 10)).toBe('●─────────');
-    expect(buildProgressBar(100, 200, 10)).toBe('━━━━━●────');
+    expect(buildProgressBar(0, 200, 10)).toBe('♫┈┈┈┈┈┈┈┈┈');
+    expect(buildProgressBar(100, 200, 10)).toBe('━━━━━♫┈┈┈┈');
 
     const mockQueue = {
       paused: false,
@@ -317,7 +317,7 @@ describe('Music System & Interactive Button Controls', () => {
     expect(allText).not.toContain('NOW PLAYING');
     expect(allText).toContain('Sunday Morning');
     expect(allText).toContain('Hidden Jewels');
-    expect(allText).toContain('●');
+    expect(allText).toContain('♫');
     expect(allText).not.toContain('▶️');
     expect(allText).not.toContain('Filter:');
     expect(allText).not.toContain(':play:');
