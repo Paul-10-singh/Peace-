@@ -45,24 +45,34 @@ module.exports = {
     }
 
     const filter = interaction.options.getString('set');
+    const resumePos = Number(queue.currentTime) || 0;
 
     if (filter === 'off') {
-      queue.filters.clear();
+      await queue.filters.clear();
+      if (!queue._isLavalink && resumePos > 2 && typeof queue.seek === 'function') {
+        await queue.seek(resumePos).catch(() => {});
+      }
       return reply(interaction, {
         embeds: [successEmbed({ title: '🎛️ Audio Filters Cleared', description: 'Disabled all active audio equalizers and sound filters.' })],
       });
     }
 
     if (queue.filters.has(filter)) {
-      queue.filters.remove(filter);
+      await queue.filters.remove(filter);
+      if (!queue._isLavalink && resumePos > 2 && typeof queue.seek === 'function') {
+        await queue.seek(resumePos).catch(() => {});
+      }
       return reply(interaction, {
         embeds: [commandEmbed({ title: '🎛️ Filter Removed', description: `Disabled audio filter: **${filter}**.` })],
       });
     }
 
-    queue.filters.add(filter);
+    await queue.filters.add(filter);
+    if (!queue._isLavalink && resumePos > 2 && typeof queue.seek === 'function') {
+      await queue.seek(resumePos).catch(() => {});
+    }
     return reply(interaction, {
-      embeds: [successEmbed({ title: '🎛️ Filter Applied', description: `Activated audio filter: **${filter}**.\n*(Audio will re-stream with new equalization in a few seconds)*` })],
+      embeds: [successEmbed({ title: '🎛️ Filter Applied', description: `Activated audio filter: **${filter}**.` })],
     });
   },
 };

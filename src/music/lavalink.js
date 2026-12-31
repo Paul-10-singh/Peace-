@@ -14,14 +14,18 @@ const LAVALINK_FILTER_PRESETS = {
     ],
   },
   '8d': { rotation: { rotationHz: 0.2 } },
+  '3d': { rotation: { rotationHz: 0.25 } },
   nightcore: { timescale: { speed: 1.25, pitch: 1.25, rate: 1.0 } },
   vaporwave: { timescale: { speed: 0.85, pitch: 0.85, rate: 1.0 } },
   karaoke: { karaoke: { level: 1.0, monoLevel: 1.0, filterBand: 220.0, filterWidth: 100.0 } },
   tremolo: { tremolo: { frequency: 4.0, depth: 0.75 } },
   vibrato: { vibrato: { frequency: 4.0, depth: 0.75 } },
+  flanger: { tremolo: { frequency: 6.0, depth: 0.45 }, vibrato: { frequency: 3.0, depth: 0.4 } },
+  echo: { lowPass: { smoothing: 12.0 }, equalizer: [{ band: 0, gain: 0.12 }, { band: 2, gain: 0.1 }] },
   surround: {
+    channelMix: { leftToLeft: 0.85, leftToRight: 0.15, rightToLeft: 0.15, rightToRight: 0.85 },
     equalizer: [
-      { band: 0, gain: 0.1 },
+      { band: 0, gain: 0.15 },
       { band: 5, gain: 0.15 },
       { band: 10, gain: 0.15 },
     ],
@@ -161,6 +165,7 @@ function createLavalinkManager(client, hooks = {}) {
       voiceChannel,
       textChannel,
       player,
+      _isLavalink: true,
       songs: [],
       paused: false,
       stopped: false,
@@ -185,16 +190,29 @@ function createLavalinkManager(client, hooks = {}) {
         get names() {
           return [...activeFilters];
         },
+        has(preset) {
+          return activeFilters.includes(String(preset || '').toLowerCase());
+        },
         add(preset) {
           const key = String(preset || '').toLowerCase();
-          if (!LAVALINK_FILTER_PRESETS[key]) return;
+          if (!LAVALINK_FILTER_PRESETS[key]) return Promise.resolve();
           activeFilters.length = 0;
           activeFilters.push(key);
-          player.setFilters(LAVALINK_FILTER_PRESETS[key]).catch(() => {});
+          return player.setFilters(LAVALINK_FILTER_PRESETS[key]).catch(() => {});
+        },
+        remove(preset) {
+          const key = String(preset || '').toLowerCase();
+          const idx = activeFilters.indexOf(key);
+          if (idx !== -1) activeFilters.splice(idx, 1);
+          if (activeFilters.length === 0) {
+            return player.clearFilters().catch(() => {});
+          }
+          const last = activeFilters[activeFilters.length - 1];
+          return player.setFilters(LAVALINK_FILTER_PRESETS[last] || {}).catch(() => {});
         },
         clear() {
           activeFilters.length = 0;
-          player.clearFilters().catch(() => {});
+          return player.clearFilters().catch(() => {});
         },
       },
 

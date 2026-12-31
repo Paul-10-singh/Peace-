@@ -1121,12 +1121,19 @@ async function handleMusicButton(interaction, client) {
 
       case 'music_filter_select': {
         const preset = interaction.values?.[0] || 'off';
+        const resumePos = Number(queue.currentTime) || 0;
         if (preset === 'off') {
-          queue.filters.clear();
+          await queue.filters.clear();
+          if (!queue._isLavalink && resumePos > 2 && typeof queue.seek === 'function') {
+            await queue.seek(resumePos).catch(() => {});
+          }
           await interaction.reply({ content: `${E.audioFilter} All audio filters cleared.`, flags: MessageFlags.Ephemeral });
         } else {
-          queue.filters.clear();
-          queue.filters.add(preset);
+          await queue.filters.clear();
+          await queue.filters.add(preset);
+          if (!queue._isLavalink && resumePos > 2 && typeof queue.seek === 'function') {
+            await queue.seek(resumePos).catch(() => {});
+          }
           await interaction.reply({ content: `${E.audioFilter} Applied filter: **${preset}**`, flags: MessageFlags.Ephemeral });
         }
         refreshNowPlayingMessage(queue);
