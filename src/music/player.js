@@ -53,10 +53,13 @@ const { DirectLinkPlugin } = require('@distube/direct-link');
 const { YouTubePlugin: DistubeYouTubePlugin } = require('@distube/youtube');
 const {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
   EmbedBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
   MessageFlags,
   ModalBuilder,
   PermissionFlagsBits,
@@ -106,10 +109,10 @@ function buildMusicButtons(queue) {
         { label: '8D Audio', value: '8d', emoji: '🌀' },
         { label: 'Nightcore', value: 'nightcore', emoji: E.nightmode },
         { label: 'Vaporwave', value: 'vaporwave', emoji: E.sparkles },
-        { label: 'Karaoke', value: 'karaoke', emoji: '🎤' },
-        { label: 'Tremolo', value: 'tremolo', emoji: '〰️' },
+        { label: 'Karaoke', value: 'karaoke', emoji: '<a:karaokes:1588124443811643462>' },
+        { label: 'Tremolo', value: 'tremolo', emoji: '<:tremolo:1588123741328506891>' },
         { label: 'Vibrato', value: 'vibrato', emoji: E.music },
-        { label: 'Surround', value: 'surround', emoji: E.volumeup },
+        { label: 'Surround', value: 'surround', emoji: '<a:Surround:1588123996610629785>' },
       ])
   );
 
@@ -258,9 +261,159 @@ async function extractDominantColor(imageUrl) {
   }
 }
 
+// 5x7 crisp bitmap font for digits 0-9 and ':'
+const BITMAP_FONT = {
+  '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  '2': ['01110', '10001', '00001', '00110', '01000', '10000', '11111'],
+  '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  '5': ['11111', '10000', '10000', '11110', '00001', '00001', '11110'],
+  '6': ['01110', '10000', '10000', '11110', '10001', '10001', '01110'],
+  '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  '9': ['01110', '10001', '10001', '01111', '00001', '00001', '01110'],
+  ':': ['00000', '00100', '00100', '00000', '00100', '00100', '00000'],
+  '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
+};
+
+const MUSIC_NOTE_GLYPH = [
+  '000111110',
+  '000100010',
+  '000111110',
+  '000100010',
+  '011100110',
+  '111101110',
+  '011000100',
+];
+
+function drawBitmapText(png, text, startX, startY, scale, r, g, b) {
+  let cursor = startX;
+  for (const ch of String(text || '')) {
+    const glyph = BITMAP_FONT[ch];
+    if (!glyph) {
+      cursor += 4 * scale;
+      continue;
+    }
+    for (let row = 0; row < glyph.length; row++) {
+      for (let col = 0; col < glyph[row].length; col++) {
+        if (glyph[row][col] !== '1') continue;
+        for (let sy = 0; sy < scale; sy++) {
+          for (let sx = 0; sx < scale; sx++) {
+            const px = cursor + col * scale + sx;
+            const py = startY + row * scale + sy;
+            if (px >= 0 && px < png.width && py >= 0 && py < png.height) {
+              const idx = (png.width * py + px) << 2;
+              png.data[idx] = r;
+              png.data[idx + 1] = g;
+              png.data[idx + 2] = b;
+              png.data[idx + 3] = 255;
+            }
+          }
+        }
+      }
+    }
+    cursor += 6 * scale;
+  }
+}
+
+/**
+ * Renders a sleek transparent PNG progress bar with left/right bold timestamps,
+ * album-matched played track color, and a glowing music-note scrubber handle.
+ */
+function renderProgressBarPng(currentText, totalText, currentSec = 0, totalSec = 0, accentHex = 0xf3c4b3) {
+  const width = 560;
+  const height = 28;
+  const png = new PNG({ width, height, fill: true });
+  png.data.fill(0);
+
+  const r = (accentHex >> 16) & 0xff;
+  const g = (accentHex >> 8) & 0xff;
+  const b = accentHex & 0xff;
+
+  const scale = 2;
+  const leftStr = String(currentText || '0:00').replace(/^0(\d:)/, '$1');
+  const rightStr = String(totalText || '0:00').replace(/^0(\d:)/, '$1');
+  const textY = Math.floor((height - 7 * scale) / 2);
+
+  drawBitmapText(png, leftStr, 4, textY, scale, 242, 243, 245);
+  const rightWidth = rightStr.length * 6 * scale;
+  drawBitmapText(png, rightStr, width - rightWidth - 2, textY, scale, 242, 243, 245);
+
+  const barStart = leftStr.length * 6 * scale + 18;
+  const barEnd = width - rightWidth - 18;
+  const barWidth = Math.max(40, barEnd - barStart);
+  const ratio = Number(totalSec) > 0 ? Math.min(1, Math.max(0, Number(currentSec) / Number(totalSec))) : 0;
+  const knobX = Math.round(barStart + ratio * barWidth);
+  const centerY = Math.floor(height / 2);
+  const trackHalf = 3;
+
+  // Draw rounded track
+  for (let y = centerY - trackHalf; y <= centerY + trackHalf; y++) {
+    for (let x = barStart; x <= barEnd; x++) {
+      const idx = (width * y + x) << 2;
+      if (x <= knobX) {
+        png.data[idx] = r;
+        png.data[idx + 1] = g;
+        png.data[idx + 2] = b;
+        png.data[idx + 3] = 255;
+      } else {
+        png.data[idx] = 63;
+        png.data[idx + 1] = 65;
+        png.data[idx + 2] = 71;
+        png.data[idx + 3] = 255;
+      }
+    }
+  }
+
+  // Draw circular handle with music note symbol inside
+  const outerR = 11;
+  for (let dy = -outerR; dy <= outerR; dy++) {
+    for (let dx = -outerR; dx <= outerR; dx++) {
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > outerR) continue;
+      const px = knobX + dx;
+      const py = centerY + dy;
+      if (px < 0 || px >= width || py < 0 || py >= height) continue;
+      const idx = (width * py + px) << 2;
+      if (dist >= outerR - 2) {
+        png.data[idx] = 255;
+        png.data[idx + 1] = 255;
+        png.data[idx + 2] = 255;
+        png.data[idx + 3] = 255;
+      } else {
+        png.data[idx] = r;
+        png.data[idx + 1] = g;
+        png.data[idx + 2] = b;
+        png.data[idx + 3] = 255;
+      }
+    }
+  }
+
+  // Draw crisp dark music note glyph in center of handle
+  const noteStartX = knobX - 4;
+  const noteStartY = centerY - 3;
+  for (let row = 0; row < MUSIC_NOTE_GLYPH.length; row++) {
+    for (let col = 0; col < MUSIC_NOTE_GLYPH[row].length; col++) {
+      if (MUSIC_NOTE_GLYPH[row][col] !== '1') continue;
+      const px = noteStartX + col;
+      const py = noteStartY + row;
+      if (px >= 0 && px < width && py >= 0 && py < height) {
+        const idx = (width * py + px) << 2;
+        png.data[idx] = 24;
+        png.data[idx + 1] = 25;
+        png.data[idx + 2] = 28;
+        png.data[idx + 3] = 255;
+      }
+    }
+  }
+
+  return PNG.sync.write(png);
+}
+
 /**
  * Builds the Spotify-style Components V2 Now Playing card with album art thumbnail,
- * matching dominant accent color, live progress bar, and playback control rows.
+ * colored PNG music-note progress bar, and 2-row playback controls.
  */
 function buildNowPlayingPayload(queue, song) {
   const currentFormatted = queue.formattedCurrentTime || '00:00';
@@ -270,11 +423,20 @@ function buildNowPlayingPayload(queue, song) {
   const uploader = song.uploader?.name ? String(song.uploader.name).slice(0, 60) : 'Peace✘ Music';
   const userTag = song.user?.id ? `<@${song.user.id}>` : (song.user?.username || 'Unknown');
 
-  const bar = buildProgressBar(queue.currentTime || 0, song.duration || 0, 14);
   const thumbUrl =
     normalizeArtworkUrl(song.thumbnail || song.metadata?.thumbnail) ||
     queue.client?.user?.displayAvatarURL?.({ extension: 'png', size: 256 }) ||
     'https://cdn.discordapp.com/embed/avatars/0.png';
+
+  const barColor = typeof song._accentColor === 'number' ? song._accentColor : 0xf3c4b3;
+  const pngBuffer = renderProgressBarPng(
+    currentFormatted,
+    totalFormatted,
+    queue.currentTime || 0,
+    song.duration || 0,
+    barColor
+  );
+  const progressAttachment = new AttachmentBuilder(pngBuffer, { name: 'progress.png' });
 
   const container = new ContainerBuilder()
     .setAccentColor(0x2b2d31)
@@ -296,8 +458,8 @@ function buildNowPlayingPayload(queue, song) {
         )
         .setThumbnailAccessory(new ThumbnailBuilder().setURL(thumbUrl))
     )
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`\`${currentFormatted}\`  ${bar}  \`${totalFormatted}\``)
+    .addMediaGalleryComponents(
+      new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://progress.png'))
     )
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
 
@@ -314,6 +476,7 @@ function buildNowPlayingPayload(queue, song) {
 
   return {
     components: [container],
+    files: [progressAttachment],
     flags: MessageFlags.IsComponentsV2,
   };
 }
@@ -687,12 +850,16 @@ function initMusic(client) {
         prevMsg.delete().catch(() => {});
       }
 
-      // Prefer YouTube / Spotify artwork over SoundCloud artwork
+      // Prefer YouTube / Spotify artwork over SoundCloud artwork, then extract dominant bar color
       await resolvePreferredThumbnail(distubeInstance, song);
       if (!song.thumbnail && song.source === 'soundcloud' && scPlugin?.soundcloud?.tracks?.get && song.url) {
         const scTrack = await scPlugin.soundcloud.tracks.get(song.url).catch(() => null);
         const art = scTrack?.artwork_url || scTrack?.user?.avatar_url || null;
         if (art) song.thumbnail = normalizeArtworkUrl(art);
+      }
+      const artUrl = normalizeArtworkUrl(song.thumbnail || song.metadata?.thumbnail);
+      if (artUrl && typeof song._accentColor !== 'number') {
+        song._accentColor = await extractDominantColor(artUrl);
       }
 
       const payload = buildNowPlayingPayload(queue, song);
@@ -1146,15 +1313,15 @@ async function handleMusicButton(interaction, client) {
             .setCustomId('music_more_select')
             .setPlaceholder('Choose a music or player option...')
             .addOptions([
-              { label: 'Queue', description: 'View upcoming songs', value: 'queue', emoji: '🏠' },
-              { label: 'Add a song', description: 'Add a track by name or link', value: 'add_song', emoji: '➕' },
-              { label: 'Search', description: 'Find tracks to add', value: 'search', emoji: '🔍' },
-              { label: 'Lyrics', description: 'Show lyrics for the current track', value: 'lyrics', emoji: '🎵' },
-              { label: 'Like track', description: 'Save the current track to your liked songs', value: 'like', emoji: '🤍' },
-              { label: 'Volume', description: 'Set playback volume', value: 'volume', emoji: '🔊' },
+              { label: 'Queue', description: 'View upcoming songs', value: 'queue', emoji: '<:Spotify_Queue_Add:1588122926849462363>' },
+              { label: 'Add a song', description: 'Add a track by name or link', value: 'add_song', emoji: '<:add_song:1588122929923629147>' },
+              { label: 'Search', description: 'Find tracks to add', value: 'search', emoji: '<a:KR_1gif_search:1588122933421940928>' },
+              { label: 'Lyrics', description: 'Show lyrics for the current track', value: 'lyrics', emoji: '<:lyrics:1588122936974512158>' },
+              { label: 'Like track', description: 'Save the current track to your liked songs', value: 'like', emoji: '<a:LIKEBUTTON:1550504896745181234>' },
+              { label: 'Volume', description: 'Set playback volume', value: 'volume', emoji: '<a:Speaker:1588122940753580032>' },
               { label: 'Seek', description: 'Jump to a position in the track', value: 'seek', emoji: '🎚️' },
-              { label: 'Loop', description: 'Cycle loop mode (Off / Track / Queue)', value: 'loop', emoji: '🔁' },
-              { label: 'Autoplay', description: 'Keep music going when the queue ends', value: 'autoplay', emoji: '♾️' },
+              { label: 'Loop', description: 'Cycle loop mode (Off / Track / Queue)', value: 'loop', emoji: '<:loop:1550504901656977440>' },
+              { label: 'Autoplay', description: 'Keep music going when the queue ends', value: 'autoplay', emoji: '<:Autoplay:1550504837148319884>' },
             ])
         );
         await interaction.reply({

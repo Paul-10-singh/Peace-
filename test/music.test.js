@@ -301,6 +301,8 @@ describe('Music System & Interactive Button Controls', () => {
 
     const payload = buildNowPlayingPayload(mockQueue, mockQueue.songs[0]);
     expect(payload.flags & MessageFlags.IsComponentsV2).toBeTruthy();
+    expect(payload.files?.[0]?.name).toBe('progress.png');
+    expect(Buffer.isBuffer(payload.files?.[0]?.attachment)).toBe(true);
 
     const json = payload.components[0].toJSON();
     expect(json.accent_color).toBe(0x2b2d31);
@@ -308,6 +310,9 @@ describe('Music System & Interactive Button Controls', () => {
     expect(section).toBeDefined();
     expect(section.accessory.type).toBe(ComponentType.Thumbnail);
     expect(section.accessory.media.url).toBe('https://i1.sndcdn.com/artworks-123-t500x500.jpg');
+    const gallery = json.components.find((c) => c.type === ComponentType.MediaGallery);
+    expect(gallery).toBeDefined();
+    expect(gallery.items[0].media.url).toBe('attachment://progress.png');
 
     const allText = [
       ...section.components.map((c) => c.content),
@@ -317,7 +322,6 @@ describe('Music System & Interactive Button Controls', () => {
     expect(allText).not.toContain('NOW PLAYING');
     expect(allText).toContain('Sunday Morning');
     expect(allText).toContain('Hidden Jewels');
-    expect(allText).toContain('♫');
     expect(allText).not.toContain('▶️');
     expect(allText).not.toContain('Filter:');
     expect(allText).not.toContain(':play:');
